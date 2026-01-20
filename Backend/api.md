@@ -1,0 +1,886 @@
+# ChildCare Backend API Documentation
+
+Base URL: `http://localhost:8000`
+
+---
+
+## Table of Contents
+
+- [Authentication](#authentication)
+  - [Parent Authentication](#parent-authentication)
+  - [Caregiver Authentication](#caregiver-authentication)
+- [File Management](#file-management)
+- [Error Responses](#error-responses)
+
+---
+
+## Authentication
+
+All protected endpoints require a Bearer token in the Authorization header:
+
+```
+Authorization: Bearer <access_token>
+```
+
+---
+
+## Parent Authentication
+
+### POST `/auth/parent/signup`
+
+Register a new parent account with children information.
+
+**Request Body:**
+
+```json
+{
+  "firstName": "John",
+  "middleName": "Michael",
+  "lastName": "Doe",
+  "age": 35,
+  "address": "123 Main Street, City",
+  "phoneNumber": "+1234567890",
+  "email": "john.doe@example.com",
+  "password": "SecurePass@123",
+  "children": [
+    {
+      "fullName": "Jane Doe",
+      "dob": "2020-05-15",
+      "gender": "Female",
+      "gradeClass": "Kindergarten",
+      "allergies": "Peanuts",
+      "medicalConditions": "None",
+      "specialCareInstructions": "Needs afternoon nap",
+      "pickupAuthorizations": [
+        {
+          "authorizedPersonName": "Grandma Smith",
+          "authorizedPersonPhone": "+0987654321",
+          "relationship": "Grandmother",
+          "idProofType": "Driver's License",
+          "idProofPhotoUrl": "",
+          "consentDaycarePolicies": true,
+          "emergencyMedicalConsent": true
+        }
+      ]
+    }
+  ]
+}
+```
+
+**Validation Rules:**
+
+| Field | Type | Required | Rules |
+|-------|------|----------|-------|
+| firstName | string | Yes | 1-100 characters |
+| middleName | string | No | - |
+| lastName | string | Yes | 1-100 characters |
+| age | integer | Yes | Minimum 18 |
+| address | string | No | - |
+| phoneNumber | string | Yes | 6-30 characters |
+| email | string | Yes | Valid email format |
+| password | string | Yes | 8-256 chars, must include uppercase, lowercase, number, special char |
+| children | array | Yes | Minimum 1 child |
+
+**Child Object:**
+
+| Field | Type | Required | Rules |
+|-------|------|----------|-------|
+| fullName | string | Yes | 1-200 characters |
+| dob | date | Yes | ISO date format (YYYY-MM-DD) |
+| gender | string | Yes | "Male", "Female", or "Other" |
+| gradeClass | string | No | - |
+| allergies | string | No | - |
+| medicalConditions | string | No | - |
+| specialCareInstructions | string | No | - |
+| pickupAuthorizations | array | No | - |
+
+**Pickup Authorization Object:**
+
+| Field | Type | Required | Rules |
+|-------|------|----------|-------|
+| authorizedPersonName | string | Yes | 1-200 characters |
+| authorizedPersonPhone | string | Yes | 6-30 characters |
+| relationship | string | Yes | 1-100 characters |
+| idProofType | string | No | - |
+| idProofPhotoUrl | string | No | Valid URI |
+| consentDaycarePolicies | boolean | No | Default: false |
+| emergencyMedicalConsent | boolean | No | Default: false |
+
+**Success Response (201):**
+
+```json
+{
+  "message": "Parent registered successfully",
+  "user": {
+    "id": "uuid",
+    "firstName": "John",
+    "lastName": "Doe",
+    "email": "john.doe@example.com",
+    "role": "Parent"
+  },
+  "parentProfileId": "uuid",
+  "children": [
+    {
+      "id": "uuid",
+      "fullName": "Jane Doe",
+      "pickupAuthorizations": ["uuid"]
+    }
+  ]
+}
+```
+
+**Error Responses:**
+
+| Status | Description |
+|--------|-------------|
+| 400 | Validation error |
+| 409 | Email or phone number already registered |
+| 429 | Too many requests |
+| 500 | Server error |
+
+---
+
+### POST `/auth/parent/login`
+
+Login as a parent user.
+
+**Request Body:**
+
+```json
+{
+  "email": "john.doe@example.com",
+  "password": "SecurePass@123",
+  "deviceId": "optional-device-identifier"
+}
+```
+
+**Success Response (200):**
+
+```json
+{
+  "message": "Login successful",
+  "user": {
+    "id": "uuid",
+    "firstName": "John",
+    "middleName": "Michael",
+    "lastName": "Doe",
+    "email": "john.doe@example.com",
+    "phoneNumber": "+1234567890",
+    "age": 35,
+    "address": "123 Main Street, City",
+    "role": "Parent"
+  },
+  "profile": {
+    "id": "uuid",
+    "userId": "uuid",
+    "children": [
+      {
+        "id": "uuid",
+        "fullName": "Jane Doe",
+        "dob": "2020-05-15",
+        "gender": "Female",
+        "gradeClass": "Kindergarten",
+        "allergies": "Peanuts",
+        "medicalConditions": "None",
+        "specialCareInstructions": "Needs afternoon nap",
+        "pickupAuthorizations": [
+          {
+            "id": "uuid",
+            "authorizedPersonName": "Grandma Smith",
+            "authorizedPersonPhone": "+0987654321",
+            "relationship": "Grandmother"
+          }
+        ]
+      }
+    ]
+  },
+  "accessToken": "jwt-access-token",
+  "refreshToken": "refresh-token-string",
+  "accessExpiresIn": "15m",
+  "refreshExpiresAt": "2026-02-20T12:00:00.000Z",
+  "deviceId": "device-identifier"
+}
+```
+
+**Error Responses:**
+
+| Status | Description |
+|--------|-------------|
+| 401 | Invalid credentials |
+| 429 | Too many requests |
+| 500 | Server error |
+
+---
+
+### POST `/auth/parent/refresh`
+
+Refresh the access token using a valid refresh token.
+
+**Request Body:**
+
+```json
+{
+  "refreshToken": "refresh-token-string",
+  "deviceId": "optional-device-identifier"
+}
+```
+
+**Success Response (200):**
+
+```json
+{
+  "accessToken": "new-jwt-access-token",
+  "refreshToken": "new-refresh-token",
+  "accessExpiresIn": "15m",
+  "refreshExpiresAt": "2026-02-20T12:00:00.000Z",
+  "deviceId": "device-identifier"
+}
+```
+
+**Error Responses:**
+
+| Status | Description |
+|--------|-------------|
+| 401 | Invalid or expired refresh token |
+| 429 | Too many requests |
+| 500 | Server error |
+
+---
+
+### POST `/auth/parent/logout`
+
+Logout and revoke the refresh token.
+
+**Request Body:**
+
+```json
+{
+  "refreshToken": "refresh-token-string"
+}
+```
+
+**Success Response (204):**
+
+No content.
+
+**Error Responses:**
+
+| Status | Description |
+|--------|-------------|
+| 429 | Too many requests |
+| 500 | Server error |
+
+---
+
+## Caregiver Authentication
+
+### POST `/auth/caregiver/signup`
+
+Register a new caregiver account with professional details.
+
+**Request Body:**
+
+```json
+{
+  "firstName": "Sarah",
+  "middleName": "Jane",
+  "lastName": "Johnson",
+  "age": 28,
+  "address": "456 Oak Avenue, City",
+  "phoneNumber": "+1122334455",
+  "email": "sarah.johnson@example.com",
+  "password": "SecurePass@123",
+  "professionalDetails": {
+    "centerName": "Happy Kids Daycare",
+    "role": "Lead Teacher",
+    "experience": 5,
+    "ageGroupHandled": "2-5",
+    "bio": "Passionate early childhood educator with 5 years of experience."
+  },
+  "certifications": [
+    {
+      "certificateUrl": "https://example.com/certificates/cert1.pdf"
+    }
+  ]
+}
+```
+
+**Validation Rules:**
+
+| Field | Type | Required | Rules |
+|-------|------|----------|-------|
+| firstName | string | Yes | 1-100 characters |
+| middleName | string | No | - |
+| lastName | string | Yes | 1-100 characters |
+| age | integer | Yes | Minimum 18 |
+| address | string | No | - |
+| phoneNumber | string | Yes | 6-30 characters |
+| email | string | Yes | Valid email format |
+| password | string | Yes | 8-256 chars, must include uppercase, lowercase, number, special char |
+| professionalDetails | object | No | - |
+| certifications | array | No | - |
+
+**Professional Details Object:**
+
+| Field | Type | Required | Rules |
+|-------|------|----------|-------|
+| centerName | string | No | - |
+| role | string | No | - |
+| experience | integer | No | Minimum 0 |
+| ageGroupHandled | string | No | e.g., "0-2", "2-5", "5-10" |
+| bio | string | No | - |
+
+**Certification Object:**
+
+| Field | Type | Required | Rules |
+|-------|------|----------|-------|
+| certificateUrl | string | Yes | Valid URI |
+
+**Success Response (201):**
+
+```json
+{
+  "message": "Caregiver registered successfully",
+  "user": {
+    "id": "uuid",
+    "firstName": "Sarah",
+    "lastName": "Johnson",
+    "email": "sarah.johnson@example.com",
+    "role": "Caregiver"
+  },
+  "caregiverProfileId": "uuid",
+  "professionalDetails": {
+    "id": "uuid",
+    "centerName": "Happy Kids Daycare",
+    "role": "Lead Teacher",
+    "experience": 5
+  },
+  "certifications": [
+    {
+      "id": "uuid",
+      "certificateUrl": "https://example.com/certificates/cert1.pdf"
+    }
+  ]
+}
+```
+
+**Error Responses:**
+
+| Status | Description |
+|--------|-------------|
+| 400 | Validation error |
+| 409 | Email or phone number already registered |
+| 429 | Too many requests |
+| 500 | Server error |
+
+---
+
+### POST `/auth/caregiver/login`
+
+Login as a caregiver user.
+
+**Request Body:**
+
+```json
+{
+  "email": "sarah.johnson@example.com",
+  "password": "SecurePass@123",
+  "deviceId": "optional-device-identifier"
+}
+```
+
+**Success Response (200):**
+
+```json
+{
+  "message": "Login successful",
+  "user": {
+    "id": "uuid",
+    "firstName": "Sarah",
+    "middleName": "Jane",
+    "lastName": "Johnson",
+    "email": "sarah.johnson@example.com",
+    "phoneNumber": "+1122334455",
+    "age": 28,
+    "address": "456 Oak Avenue, City",
+    "role": "Caregiver"
+  },
+  "profile": {
+    "id": "uuid",
+    "userId": "uuid",
+    "professionalDetails": {
+      "id": "uuid",
+      "centerName": "Happy Kids Daycare",
+      "role": "Lead Teacher",
+      "experience": 5,
+      "ageGroupHandled": "2-5",
+      "bio": "Passionate early childhood educator with 5 years of experience."
+    },
+    "certifications": [
+      {
+        "id": "uuid",
+        "certificateUrl": "https://example.com/certificates/cert1.pdf",
+        "uploadedAt": "2026-01-21T10:00:00.000Z"
+      }
+    ]
+  },
+  "accessToken": "jwt-access-token",
+  "refreshToken": "refresh-token-string",
+  "accessExpiresIn": "15m",
+  "refreshExpiresAt": "2026-02-20T12:00:00.000Z",
+  "deviceId": "device-identifier"
+}
+```
+
+**Error Responses:**
+
+| Status | Description |
+|--------|-------------|
+| 401 | Invalid credentials |
+| 429 | Too many requests |
+| 500 | Server error |
+
+---
+
+### POST `/auth/caregiver/refresh`
+
+Refresh the access token using a valid refresh token.
+
+**Request Body:**
+
+```json
+{
+  "refreshToken": "refresh-token-string",
+  "deviceId": "optional-device-identifier"
+}
+```
+
+**Success Response (200):**
+
+```json
+{
+  "accessToken": "new-jwt-access-token",
+  "refreshToken": "new-refresh-token",
+  "accessExpiresIn": "15m",
+  "refreshExpiresAt": "2026-02-20T12:00:00.000Z",
+  "deviceId": "device-identifier"
+}
+```
+
+---
+
+### POST `/auth/caregiver/logout`
+
+Logout and revoke the refresh token.
+
+**Request Body:**
+
+```json
+{
+  "refreshToken": "refresh-token-string"
+}
+```
+
+**Success Response (204):**
+
+No content.
+
+---
+
+## File Management
+
+All file endpoints require authentication.
+
+### POST `/files/upload/id-proof`
+
+Upload ID proof photo for pickup authorization.
+
+**Headers:**
+
+```
+Authorization: Bearer <access_token>
+Content-Type: multipart/form-data
+```
+
+**Form Data:**
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| idProofPhoto | file | Yes | Image file (JPEG, PNG, GIF, WebP). Max 5MB |
+| pickupAuthorizationId | string | Yes | UUID of the pickup authorization |
+
+**Success Response (201):**
+
+```json
+{
+  "message": "ID proof uploaded successfully",
+  "fileId": "uuid",
+  "originalName": "id-photo.jpg"
+}
+```
+
+**Error Responses:**
+
+| Status | Description |
+|--------|-------------|
+| 400 | No file uploaded / Missing pickupAuthorizationId / Invalid file type |
+| 401 | Unauthorized |
+| 403 | Not authorized to upload for this authorization |
+| 404 | Pickup authorization not found |
+| 500 | Server error |
+
+---
+
+### POST `/files/upload/certifications`
+
+Upload caregiver certification documents. Supports multiple files.
+
+**Headers:**
+
+```
+Authorization: Bearer <access_token>
+Content-Type: multipart/form-data
+```
+
+**Form Data:**
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| certifications | file[] | Yes | PDF or image files. Max 10MB each. Up to 5 files |
+
+**Success Response (201):**
+
+```json
+{
+  "message": "Certifications uploaded successfully",
+  "files": [
+    {
+      "fileId": "uuid",
+      "certificationId": "uuid",
+      "originalName": "certificate1.pdf"
+    },
+    {
+      "fileId": "uuid",
+      "certificationId": "uuid",
+      "originalName": "certificate2.pdf"
+    }
+  ]
+}
+```
+
+**Error Responses:**
+
+| Status | Description |
+|--------|-------------|
+| 400 | No files uploaded / Invalid file type |
+| 401 | Unauthorized |
+| 403 | Only caregivers can upload certifications |
+| 500 | Server error |
+
+---
+
+### POST `/files/upload/profile-photo`
+
+Upload user profile photo.
+
+**Headers:**
+
+```
+Authorization: Bearer <access_token>
+Content-Type: multipart/form-data
+```
+
+**Form Data:**
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| profilePhoto | file | Yes | Image file (JPEG, PNG, GIF, WebP). Max 5MB |
+
+**Success Response (201):**
+
+```json
+{
+  "message": "Profile photo uploaded successfully",
+  "fileId": "uuid",
+  "originalName": "profile.jpg"
+}
+```
+
+---
+
+### POST `/files/upload/child-photo`
+
+Upload child photo.
+
+**Headers:**
+
+```
+Authorization: Bearer <access_token>
+Content-Type: multipart/form-data
+```
+
+**Form Data:**
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| childPhoto | file | Yes | Image file (JPEG, PNG, GIF, WebP). Max 5MB |
+| childId | string | Yes | UUID of the child |
+
+**Success Response (201):**
+
+```json
+{
+  "message": "Child photo uploaded successfully",
+  "fileId": "uuid",
+  "originalName": "child.jpg"
+}
+```
+
+**Error Responses:**
+
+| Status | Description |
+|--------|-------------|
+| 400 | No file uploaded / Missing childId |
+| 401 | Unauthorized |
+| 403 | Not authorized to upload for this child |
+| 404 | Child not found |
+| 500 | Server error |
+
+---
+
+### GET `/files/:fileId`
+
+View/serve a secure file inline.
+
+**Headers:**
+
+```
+Authorization: Bearer <access_token>
+```
+
+**URL Parameters:**
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| fileId | uuid | The file ID |
+
+**Success Response (200):**
+
+Returns the file with appropriate Content-Type header.
+
+**Response Headers:**
+
+```
+Content-Type: image/jpeg (or appropriate MIME type)
+Content-Disposition: inline; filename="original-name.jpg"
+Content-Length: 12345
+Cache-Control: private, max-age=3600
+X-Content-Type-Options: nosniff
+```
+
+**Error Responses:**
+
+| Status | Description |
+|--------|-------------|
+| 401 | Unauthorized |
+| 403 | Not authorized to view this file |
+| 404 | File not found |
+| 500 | Server error / File integrity check failed |
+
+---
+
+### GET `/files/:fileId/download`
+
+Download a secure file.
+
+**Headers:**
+
+```
+Authorization: Bearer <access_token>
+```
+
+**URL Parameters:**
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| fileId | uuid | The file ID |
+
+**Success Response (200):**
+
+Returns the file as a download.
+
+**Response Headers:**
+
+```
+Content-Type: application/pdf (or appropriate MIME type)
+Content-Disposition: attachment; filename="original-name.pdf"
+Content-Length: 12345
+```
+
+---
+
+### GET `/files/:fileId/metadata`
+
+Get file metadata.
+
+**Headers:**
+
+```
+Authorization: Bearer <access_token>
+```
+
+**URL Parameters:**
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| fileId | uuid | The file ID |
+
+**Success Response (200):**
+
+```json
+{
+  "id": "uuid",
+  "originalName": "document.pdf",
+  "mimeType": "application/pdf",
+  "fileSize": 102400,
+  "fileCategory": "certifications",
+  "createdAt": "2026-01-21T10:00:00.000Z"
+}
+```
+
+---
+
+### DELETE `/files/:fileId`
+
+Delete a secure file (soft delete).
+
+**Headers:**
+
+```
+Authorization: Bearer <access_token>
+```
+
+**URL Parameters:**
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| fileId | uuid | The file ID |
+
+**Success Response (200):**
+
+```json
+{
+  "message": "File deleted successfully"
+}
+```
+
+**Error Responses:**
+
+| Status | Description |
+|--------|-------------|
+| 401 | Unauthorized |
+| 403 | Not authorized to delete this file (only owner can delete) |
+| 404 | File not found |
+| 500 | Server error |
+
+---
+
+### GET `/files`
+
+List user's uploaded files.
+
+**Headers:**
+
+```
+Authorization: Bearer <access_token>
+```
+
+**Query Parameters:**
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| category | string | No | Filter by category: "idProofs", "certifications", "profilePhotos", "childPhotos", "general" |
+
+**Success Response (200):**
+
+```json
+{
+  "files": [
+    {
+      "id": "uuid",
+      "originalName": "photo.jpg",
+      "mimeType": "image/jpeg",
+      "fileSize": 51200,
+      "fileCategory": "profilePhotos",
+      "createdAt": "2026-01-21T10:00:00.000Z"
+    }
+  ]
+}
+```
+
+---
+
+## Error Responses
+
+### Standard Error Format
+
+```json
+{
+  "error": "Error message",
+  "details": "Additional details (only in development mode)"
+}
+```
+
+### Common HTTP Status Codes
+
+| Status | Description |
+|--------|-------------|
+| 200 | Success |
+| 201 | Created |
+| 204 | No Content |
+| 400 | Bad Request - Invalid input |
+| 401 | Unauthorized - Invalid or missing token |
+| 403 | Forbidden - Not authorized for this action |
+| 404 | Not Found |
+| 409 | Conflict - Duplicate resource |
+| 429 | Too Many Requests - Rate limit exceeded |
+| 500 | Internal Server Error |
+
+### Rate Limiting
+
+- Global rate limit: 200 requests per 15 minutes per IP
+- Auth endpoints: 20 requests per 15 minutes per IP
+
+When rate limited, you'll receive:
+
+```json
+{
+  "error": "Too many requests, please try again later"
+}
+```
+
+---
+
+## File Access Levels
+
+Files have different access levels that determine who can view them:
+
+| Level | Description |
+|-------|-------------|
+| owner | Only the uploader can access |
+| parent | Parent and their associated data |
+| caregiver | Caregiver and parents (for verification) |
+| admin | Admin only |
+| public | Any authenticated user |
+
+---
+
+## Security Features
+
+1. **JWT Authentication** - Access tokens expire in 15 minutes
+2. **Refresh Token Rotation** - Refresh tokens are rotated on each use
+3. **Password Requirements** - Minimum 8 characters with uppercase, lowercase, number, and special character
+4. **File Security** - Files stored with random names, integrity verification via SHA-256 hash
+5. **Rate Limiting** - Prevents brute force attacks
+6. **CORS Protection** - Configurable origin restrictions
+7. **Helmet** - Security headers enabled

@@ -45,7 +45,7 @@ function verificationKey() {
 }
 
 export function signAccessToken(user) {
-  const payload = { sub: String(user._id), email: user.email, role: user.role };
+  const payload = { sub: String(user.id), email: user.email, role: user.role };
   const options = { expiresIn: ACCESS_EXPIRES_IN, algorithm: JWT_ALGORITHM };
   return jwt.sign(payload, signingKey(), options);
 }
@@ -70,7 +70,7 @@ export async function createRefreshToken(userId, deviceId = uuidv4(), meta = {})
   const expiresAt = new Date(now + REFRESH_EXPIRES_DAYS * 24 * 60 * 60 * 1000);
 
   await RefreshToken.create({
-    user: userId,
+    userId,
     deviceId,
     tokenHash,
     deviceName: meta.deviceName,
@@ -85,7 +85,7 @@ export async function createRefreshToken(userId, deviceId = uuidv4(), meta = {})
 export async function findRefreshToken(raw) {
   if (!raw) return null;
   const tokenHash = crypto.createHash("sha256").update(raw).digest("hex");
-  const doc = await RefreshToken.findOne({ tokenHash });
+  const doc = await RefreshToken.findOne({ where: { tokenHash } });
   if (!doc) return null;
   if (doc.expiresAt < new Date()) return null;
   return doc;
@@ -94,15 +94,15 @@ export async function findRefreshToken(raw) {
 export async function revokeRefreshToken(raw) {
   if (!raw) return;
   const tokenHash = crypto.createHash("sha256").update(raw).digest("hex");
-  await RefreshToken.deleteOne({ tokenHash });
+  await RefreshToken.destroy({ where: { tokenHash } });
 }
 
 export async function rotateRefreshToken(oldRaw, deviceId = uuidv4()) {
   const existing = await findRefreshToken(oldRaw);
   if (!existing) return null;
-  const userId = existing.user;
-  // delete old token atomically (simple delete)
-  await RefreshToken.deleteOne({ _id: existing._id });
+  const userId = existing.userId;
+  // delete old token atomically
+  await RefreshToken.destroy({ where: { id: existing.id } });
   const created = await createRefreshToken(userId, deviceId);
   return { userId, ...created };
 }

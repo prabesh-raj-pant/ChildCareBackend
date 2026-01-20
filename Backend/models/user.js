@@ -1,16 +1,56 @@
-import mongoose from "mongoose";
+import { DataTypes } from "sequelize";
+import sequelize from "../connection.js";
 
-const userSchema = new mongoose.Schema({
-    firstName: { type: String, required: true },
-    middleName: { type: String },
-    lastName: { type: String, required: true },
-    age: { type: Number, required: true },
-    phoneNumber: { type: Number ,required:true,unique:true},
-    email: { type: String, required: true, unique: true },
-    password: { type: String, required: true }, 
-    role: { type: String, enum: ['Parent', 'Caretaker'], default: 'Parent' }
-}, { timestamps: true });
-
-const User = mongoose.model("User", userSchema);
+const User = sequelize.define("User", {
+    id: {
+        type: DataTypes.UUID,
+        defaultValue: DataTypes.UUIDV4,
+        primaryKey: true
+    },
+    firstName: {
+        type: DataTypes.STRING,
+        allowNull: false
+    },
+    middleName: {
+        type: DataTypes.STRING,
+        allowNull: true
+    },
+    lastName: {
+        type: DataTypes.STRING,
+        allowNull: false
+    },
+    age: {
+        type: DataTypes.INTEGER,
+        allowNull: false
+    },
+    address: {
+        type: DataTypes.STRING,
+        allowNull: true
+    },
+    phoneNumber: {
+        type: DataTypes.STRING,
+        allowNull: false,
+        unique: true
+    },
+    email: {
+        type: DataTypes.STRING,
+        allowNull: false,
+        unique: true,
+        validate: {
+            isEmail: true
+        }
+    },
+    password: {
+        type: DataTypes.STRING,
+        allowNull: false
+    },
+    role: {
+        type: DataTypes.ENUM('Parent', 'Caregiver'),
+        defaultValue: 'Parent'
+    }
+}, {
+    tableName: "users",
+    timestamps: true
+});
 
 export default User;

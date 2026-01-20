@@ -1,16 +1,59 @@
-import mongoose from "mongoose";
+import { DataTypes } from "sequelize";
+import sequelize from "../connection.js";
+import User from "./user.js";
 
-const refreshTokenSchema = new mongoose.Schema({
-  user: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true, index: true },
-  tokenHash: { type: String, required: true, unique: true, index: true },
-  deviceId: { type: String, required: true, index: true },
-  deviceName: { type: String },            // optional friendly name
-  userAgent: { type: String },             // store UA for admin view
-  ip: { type: String },                    // last seen IP
-  createdAt: { type: Date, default: Date.now },
-  expiresAt: { type: Date, required: true }
+const RefreshToken = sequelize.define("RefreshToken", {
+  id: {
+    type: DataTypes.UUID,
+    defaultValue: DataTypes.UUIDV4,
+    primaryKey: true
+  },
+  userId: {
+    type: DataTypes.UUID,
+    allowNull: false,
+    references: {
+      model: User,
+      key: "id"
+    },
+    onDelete: "CASCADE"
+  },
+  tokenHash: {
+    type: DataTypes.STRING,
+    allowNull: false,
+    unique: true
+  },
+  deviceId: {
+    type: DataTypes.STRING,
+    allowNull: false
+  },
+  deviceName: {
+    type: DataTypes.STRING,
+    allowNull: true
+  },
+  userAgent: {
+    type: DataTypes.STRING,
+    allowNull: true
+  },
+  ip: {
+    type: DataTypes.STRING,
+    allowNull: true
+  },
+  expiresAt: {
+    type: DataTypes.DATE,
+    allowNull: false
+  }
+}, {
+  tableName: "refresh_tokens",
+  timestamps: true,
+  indexes: [
+    { fields: ["userId"] },
+    { fields: ["tokenHash"] },
+    { fields: ["deviceId"] }
+  ]
 });
 
-refreshTokenSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+// Define association
+User.hasMany(RefreshToken, { foreignKey: "userId", onDelete: "CASCADE" });
+RefreshToken.belongsTo(User, { foreignKey: "userId" });
 
-export default mongoose.models.RefreshToken || mongoose.model("RefreshToken", refreshTokenSchema);
+export default RefreshToken;

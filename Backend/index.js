@@ -8,11 +8,16 @@ import compression from "compression";
 import cors from "cors";
 import rateLimit from "express-rate-limit";
 import logReqRes from "./middlewares/logReqRes.js";
-import { connectMongoDb } from "./connection.js";
-import authRoutes from "./routes/auth.js";
+import { connectPostgres } from "./connection.js";
+import parentAuthRoutes from "./routes/parentAuth.js";
+import caregiverAuthRoutes from "./routes/caregiverAuth.js";
+import fileRoutes from "./routes/files.js";
 import staticRouter from "./routes/staticRouter.js";
 import swaggerUi from "swagger-ui-express";
 import swaggerSpec from "./docs/swagger.js";
+
+// Import all models to ensure associations are set up
+import "./models/index.js";
  
 import { errorHandler, notFoundHandler } from "./middlewares/errorHandler.js";
 import winston from "winston";
@@ -34,11 +39,11 @@ if (process.env.TRUST_PROXY === "true") {
   express().set("trust proxy", 1);
 }
 
-// connect to MongoDB
-connectMongoDb(process.env.MONGO_URI || "mongodb://localhost:27017/childcareapp")
-  .then(() => logger.info("Connected to MongoDB"))
+// connect to PostgreSQL
+connectPostgres()
+  .then(() => logger.info("Connected to PostgreSQL"))
   .catch((err) => {
-    logger.error("Error connecting to MongoDB:", err);
+    logger.error("Error connecting to PostgreSQL:", err);
     process.exit(1);
   });
 
@@ -70,7 +75,9 @@ app.use(express.urlencoded({ extended: false, limit: process.env.BODY_LIMIT || "
 app.use(logReqRes);
 
 // routes
-app.use("/auth", authRoutes);
+app.use("/auth/parent", parentAuthRoutes);
+app.use("/auth/caregiver", caregiverAuthRoutes);
+app.use("/files", fileRoutes);
 app.use("/", staticRouter);
 
 
