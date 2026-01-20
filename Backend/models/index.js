@@ -10,6 +10,7 @@ import PickupAuthorization from "./pickupAuthorization.js";
 import CaregiverProfessionalDetails from "./caregiverProfessionalDetails.js";
 import CaregiverCertification from "./caregiverCertification.js";
 import SecureFile from "./secureFile.js";
+import BiometricToken from "./biometricToken.js";
 
 export {
     User,
@@ -20,7 +21,8 @@ export {
     PickupAuthorization,
     CaregiverProfessionalDetails,
     CaregiverCertification,
-    SecureFile
+    SecureFile,
+    BiometricToken
 };
 
 export default {
@@ -32,5 +34,6 @@ export default {
     PickupAuthorization,
     CaregiverProfessionalDetails,
     CaregiverCertification,
-    SecureFile
+    SecureFile,
+    BiometricToken
 };

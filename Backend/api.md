@@ -9,6 +9,7 @@ Base URL: `http://localhost:8000`
 - [Authentication](#authentication)
   - [Parent Authentication](#parent-authentication)
   - [Caregiver Authentication](#caregiver-authentication)
+  - [Biometric Authentication](#biometric-authentication)
 - [File Management](#file-management)
 - [Error Responses](#error-responses)
 
@@ -484,6 +485,209 @@ Logout and revoke the refresh token.
 **Success Response (204):**
 
 No content.
+
+---
+
+## Biometric Authentication
+
+Biometric authentication allows users to login using fingerprint, Face ID, or other biometric methods after initial password-based registration.
+
+### Flow
+
+1. User logs in with email/password first
+2. User enables biometric login (receives a biometric token)
+3. Device stores the token securely (Keychain/Keystore)
+4. On subsequent logins, device verifies biometric and sends the stored token
+5. Server validates token and issues access/refresh tokens
+
+---
+
+### POST `/auth/parent/biometric/login` or `/auth/caregiver/biometric/login`
+
+Login using biometric authentication.
+
+**Request Body:**
+
+```json
+{
+  "biometricToken": "stored-biometric-token-from-device",
+  "deviceId": "unique-device-identifier"
+}
+```
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| biometricToken | string | Yes | The biometric token stored on device |
+| deviceId | string | Yes | Unique device identifier |
+
+**Success Response (200):**
+
+```json
+{
+  "message": "Biometric login successful",
+  "user": {
+    "id": "uuid",
+    "firstName": "John",
+    "lastName": "Doe",
+    "email": "john@example.com",
+    "role": "Parent"
+  },
+  "profile": { ... },
+  "accessToken": "jwt-access-token",
+  "refreshToken": "refresh-token",
+  "accessExpiresIn": "15m",
+  "refreshExpiresAt": "2026-02-20T12:00:00.000Z",
+  "deviceId": "device-identifier"
+}
+```
+
+**Error Responses:**
+
+| Status | Description |
+|--------|-------------|
+| 400 | Missing biometricToken or deviceId |
+| 401 | Invalid biometric credentials / Token expired |
+| 429 | Too many requests |
+| 500 | Server error |
+
+---
+
+### POST `/auth/parent/biometric/enable` or `/auth/caregiver/biometric/enable`
+
+Enable biometric login for a device. Requires authentication.
+
+**Headers:**
+
+```
+Authorization: Bearer <access_token>
+```
+
+**Request Body:**
+
+```json
+{
+  "deviceId": "unique-device-identifier",
+  "deviceName": "iPhone 15 Pro",
+  "deviceType": "ios",
+  "biometricType": "face"
+}
+```
+
+| Field | Type | Required | Options |
+|-------|------|----------|---------|
+| deviceId | string | Yes | Unique device identifier |
+| deviceName | string | No | Human-readable device name |
+| deviceType | string | No | "ios", "android", "other" |
+| biometricType | string | No | "fingerprint", "face", "iris", "other" |
+
+**Success Response (200):**
+
+```json
+{
+  "message": "Biometric login enabled successfully",
+  "biometricToken": "token-to-store-on-device-securely",
+  "expiresAt": "2026-04-21T12:00:00.000Z",
+  "deviceId": "unique-device-identifier"
+}
+```
+
+> ⚠️ **Important:** Store the `biometricToken` securely on the device (iOS Keychain / Android Keystore). This token is only returned once and cannot be retrieved later.
+
+**Error Responses:**
+
+| Status | Description |
+|--------|-------------|
+| 400 | Missing deviceId |
+| 401 | Unauthorized |
+| 500 | Server error |
+
+---
+
+### POST `/auth/parent/biometric/disable` or `/auth/caregiver/biometric/disable`
+
+Disable biometric login for a specific device. Requires authentication.
+
+**Headers:**
+
+```
+Authorization: Bearer <access_token>
+```
+
+**Request Body:**
+
+```json
+{
+  "deviceId": "unique-device-identifier"
+}
+```
+
+**Success Response (200):**
+
+```json
+{
+  "message": "Biometric login disabled successfully"
+}
+```
+
+**Error Responses:**
+
+| Status | Description |
+|--------|-------------|
+| 400 | Missing deviceId |
+| 401 | Unauthorized |
+| 404 | Biometric registration not found |
+| 500 | Server error |
+
+---
+
+### GET `/auth/parent/biometric/devices` or `/auth/caregiver/biometric/devices`
+
+List all registered biometric devices for the user. Requires authentication.
+
+**Headers:**
+
+```
+Authorization: Bearer <access_token>
+```
+
+**Success Response (200):**
+
+```json
+{
+  "devices": [
+    {
+      "id": "uuid",
+      "deviceId": "unique-device-identifier",
+      "deviceName": "iPhone 15 Pro",
+      "deviceType": "ios",
+      "biometricType": "face",
+      "lastUsedAt": "2026-01-20T15:30:00.000Z",
+      "expiresAt": "2026-04-21T12:00:00.000Z",
+      "createdAt": "2026-01-21T12:00:00.000Z"
+    }
+  ]
+}
+```
+
+---
+
+### DELETE `/auth/parent/biometric/revoke-all` or `/auth/caregiver/biometric/revoke-all`
+
+Revoke all biometric registrations for the user (security feature). Requires authentication.
+
+**Headers:**
+
+```
+Authorization: Bearer <access_token>
+```
+
+**Success Response (200):**
+
+```json
+{
+  "message": "All biometric registrations revoked successfully"
+}
+```
 
 ---
 

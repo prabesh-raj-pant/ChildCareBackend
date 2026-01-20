@@ -3,6 +3,14 @@ import rateLimit from "express-rate-limit";
 import Joi from "joi";
 import { handleCaregiverSignup, handleCaregiverLogin } from "../controllers/caregiverAuth.js";
 import { handleRefreshToken, handleLogout } from "../controllers/user.js";
+import { 
+  enableBiometricLogin, 
+  disableBiometricLogin, 
+  biometricLoginCaregiver,
+  listBiometricDevices,
+  revokeAllBiometricTokens
+} from "../controllers/biometricAuth.js";
+import { restrictToLoggedinUserOnly } from "../middlewares/auth.js";
 
 const router = express.Router();
 
@@ -69,6 +77,25 @@ const logoutSchema = Joi.object({
   refreshToken: Joi.string().required()
 });
 
+// Biometric login schema
+const biometricLoginSchema = Joi.object({
+  biometricToken: Joi.string().required(),
+  deviceId: Joi.string().required()
+});
+
+// Enable biometric schema
+const enableBiometricSchema = Joi.object({
+  deviceId: Joi.string().required(),
+  deviceName: Joi.string().allow("", null),
+  deviceType: Joi.string().valid("ios", "android", "other").default("other"),
+  biometricType: Joi.string().valid("fingerprint", "face", "iris", "other").default("fingerprint")
+});
+
+// Disable biometric schema
+const disableBiometricSchema = Joi.object({
+  deviceId: Joi.string().required()
+});
+
 /**
  * @route POST /auth/caregiver/signup
  * @desc Register a new caregiver with professional details
@@ -96,5 +123,42 @@ router.post("/refresh", authLimiter, validate(refreshSchema), handleRefreshToken
  * @access Public
  */
 router.post("/logout", authLimiter, validate(logoutSchema), handleLogout);
+
+// ============= Biometric Authentication Routes =============
+
+/**
+ * @route POST /auth/caregiver/biometric/login
+ * @desc Login using biometric authentication
+ * @access Public
+ */
+router.post("/biometric/login", authLimiter, validate(biometricLoginSchema), biometricLoginCaregiver);
+
+/**
+ * @route POST /auth/caregiver/biometric/enable
+ * @desc Enable biometric login for a device
+ * @access Private (requires authentication)
+ */
+router.post("/biometric/enable", restrictToLoggedinUserOnly, validate(enableBiometricSchema), enableBiometricLogin);
+
+/**
+ * @route POST /auth/caregiver/biometric/disable
+ * @desc Disable biometric login for a device
+ * @access Private (requires authentication)
+ */
+router.post("/biometric/disable", restrictToLoggedinUserOnly, validate(disableBiometricSchema), disableBiometricLogin);
+
+/**
+ * @route GET /auth/caregiver/biometric/devices
+ * @desc List registered biometric devices
+ * @access Private (requires authentication)
+ */
+router.get("/biometric/devices", restrictToLoggedinUserOnly, listBiometricDevices);
+
+/**
+ * @route DELETE /auth/caregiver/biometric/revoke-all
+ * @desc Revoke all biometric registrations
+ * @access Private (requires authentication)
+ */
+router.delete("/biometric/revoke-all", restrictToLoggedinUserOnly, revokeAllBiometricTokens);
 
 export default router;
