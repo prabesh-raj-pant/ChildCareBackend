@@ -45,8 +45,12 @@ const User = sequelize.define("User", {
         allowNull: false
     },
     role: {
-        type: DataTypes.ENUM('Parent', 'Caregiver'),
+        type: DataTypes.ENUM('Parent', 'Caregiver', 'Admin'),
         defaultValue: 'Parent'
+    },
+    isActive: {
+        type: DataTypes.BOOLEAN,
+        defaultValue: true
     }
 }, {
     tableName: "users",

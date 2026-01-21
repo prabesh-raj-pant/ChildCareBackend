@@ -1,0 +1,155 @@
+import express from "express";
+import Joi from "joi";
+import {
+  getParentProfile,
+  getCaregiverProfile,
+  getAdminProfile,
+  getMyProfile,
+  updateMyProfile
+} from "../controllers/profile.js";
+import { restrictToLoggedinUserOnly } from "../middlewares/auth.js";
+
+const router = express.Router();
+
+// Validation helper
+function validate(schema) {
+  return (req, res, next) => {
+    const { error } = schema.validate(req.body);
+    if (error) return res.status(400).json({ error: error.details[0].message });
+    next();
+  };
+}
+
+// Update profile schema
+const updateProfileSchema = Joi.object({
+  firstName: Joi.string().min(1).max(100).optional(),
+  middleName: Joi.string().allow("", null).optional(),
+  lastName: Joi.string().min(1).max(100).optional(),
+  age: Joi.number().integer().min(18).optional(),
+  address: Joi.string().allow("", null).optional(),
+  phoneNumber: Joi.string().min(6).max(30).optional()
+});
+
+/**
+ * @swagger
+ * /profile/parent:
+ *   get:
+ *     summary: Get parent profile
+ *     description: Returns the authenticated parent user's complete profile including children and pickup authorizations
+ *     tags: [Profile]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Parent profile retrieved successfully
+ *       401:
+ *         description: Unauthorized
+ *       403:
+ *         description: Access denied - Parent role required
+ *       404:
+ *         description: Profile not found
+ */
+router.get("/parent", restrictToLoggedinUserOnly, getParentProfile);
+
+/**
+ * @swagger
+ * /profile/caregiver:
+ *   get:
+ *     summary: Get caregiver profile
+ *     description: Returns the authenticated caregiver user's complete profile including professional details and certifications
+ *     tags: [Profile]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Caregiver profile retrieved successfully
+ *       401:
+ *         description: Unauthorized
+ *       403:
+ *         description: Access denied - Caregiver role required
+ *       404:
+ *         description: Profile not found
+ */
+router.get("/caregiver", restrictToLoggedinUserOnly, getCaregiverProfile);
+
+/**
+ * @swagger
+ * /profile/admin:
+ *   get:
+ *     summary: Get admin profile
+ *     description: Returns the authenticated admin user's profile
+ *     tags: [Profile]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Admin profile retrieved successfully
+ *       401:
+ *         description: Unauthorized
+ *       403:
+ *         description: Access denied - Admin role required
+ *       404:
+ *         description: Profile not found
+ */
+router.get("/admin", restrictToLoggedinUserOnly, getAdminProfile);
+
+/**
+ * @swagger
+ * /profile/me:
+ *   get:
+ *     summary: Get my profile
+ *     description: Returns the authenticated user's profile based on their role
+ *     tags: [Profile]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Profile retrieved successfully
+ *       401:
+ *         description: Unauthorized
+ *       404:
+ *         description: Profile not found
+ */
+router.get("/me", restrictToLoggedinUserOnly, getMyProfile);
+
+/**
+ * @swagger
+ * /profile/me:
+ *   put:
+ *     summary: Update my profile
+ *     description: Updates the authenticated user's basic profile information
+ *     tags: [Profile]
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               firstName:
+ *                 type: string
+ *               middleName:
+ *                 type: string
+ *               lastName:
+ *                 type: string
+ *               age:
+ *                 type: integer
+ *               address:
+ *                 type: string
+ *               phoneNumber:
+ *                 type: string
+ *     responses:
+ *       200:
+ *         description: Profile updated successfully
+ *       401:
+ *         description: Unauthorized
+ *       404:
+ *         description: Profile not found
+ *       409:
+ *         description: Phone number already registered
+ */
+router.put("/me", restrictToLoggedinUserOnly, validate(updateProfileSchema), updateMyProfile);
+
+export default router;

@@ -10,6 +10,12 @@ Base URL: `http://localhost:8000`
   - [Parent Authentication](#parent-authentication)
   - [Caregiver Authentication](#caregiver-authentication)
   - [Biometric Authentication](#biometric-authentication)
+- [Profile](#profile)
+  - [Get Parent Profile](#get-parent-profile)
+  - [Get Caregiver Profile](#get-caregiver-profile)
+  - [Get Admin Profile](#get-admin-profile)
+  - [Get My Profile](#get-my-profile)
+  - [Update My Profile](#update-my-profile)
 - [File Management](#file-management)
 - [Error Responses](#error-responses)
 
@@ -688,6 +694,368 @@ Authorization: Bearer <access_token>
   "message": "All biometric registrations revoked successfully"
 }
 ```
+
+---
+
+## Profile
+
+Profile endpoints allow authenticated users to retrieve and update their profile information.
+
+---
+
+### GET `/profile/parent`
+
+Get the authenticated parent user's complete profile including children and pickup authorizations.
+
+**Headers:**
+
+```
+Authorization: Bearer <access_token>
+```
+
+**Access:** Parent role only
+
+**Success Response (200):**
+
+```json
+{
+  "message": "Parent profile retrieved successfully",
+  "user": {
+    "id": "uuid",
+    "firstName": "John",
+    "middleName": "Michael",
+    "lastName": "Doe",
+    "email": "john.doe@example.com",
+    "phoneNumber": "+1234567890",
+    "age": 35,
+    "address": "123 Main Street, City",
+    "role": "Parent",
+    "isActive": true,
+    "createdAt": "2026-01-21T10:00:00.000Z",
+    "updatedAt": "2026-01-21T10:00:00.000Z"
+  },
+  "profile": {
+    "id": "uuid",
+    "userId": "uuid",
+    "createdAt": "2026-01-21T10:00:00.000Z",
+    "updatedAt": "2026-01-21T10:00:00.000Z",
+    "children": [
+      {
+        "id": "uuid",
+        "parentId": "uuid",
+        "fullName": "Jane Doe",
+        "dob": "2020-05-15",
+        "gender": "Female",
+        "gradeClass": "Kindergarten",
+        "allergies": "Peanuts",
+        "medicalConditions": "None",
+        "specialCareInstructions": "Needs afternoon nap",
+        "createdAt": "2026-01-21T10:00:00.000Z",
+        "updatedAt": "2026-01-21T10:00:00.000Z",
+        "pickupAuthorizations": [
+          {
+            "id": "uuid",
+            "childId": "uuid",
+            "authorizedPersonName": "Grandma Smith",
+            "authorizedPersonPhone": "+0987654321",
+            "relationship": "Grandmother",
+            "idProofType": "Driver's License",
+            "idProofPhotoUrl": "",
+            "consentDaycarePolicies": true,
+            "emergencyMedicalConsent": true,
+            "createdAt": "2026-01-21T10:00:00.000Z",
+            "updatedAt": "2026-01-21T10:00:00.000Z"
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+**Error Responses:**
+
+| Status | Description |
+|--------|-------------|
+| 401 | Unauthorized - Invalid or missing token |
+| 403 | Access denied - Parent role required |
+| 404 | Profile not found |
+| 500 | Server error |
+
+---
+
+### GET `/profile/caregiver`
+
+Get the authenticated caregiver user's complete profile including professional details and certifications.
+
+**Headers:**
+
+```
+Authorization: Bearer <access_token>
+```
+
+**Access:** Caregiver role only
+
+**Success Response (200):**
+
+```json
+{
+  "message": "Caregiver profile retrieved successfully",
+  "user": {
+    "id": "uuid",
+    "firstName": "Sarah",
+    "middleName": "Jane",
+    "lastName": "Johnson",
+    "email": "sarah.johnson@example.com",
+    "phoneNumber": "+1122334455",
+    "age": 28,
+    "address": "456 Oak Avenue, City",
+    "role": "Caregiver",
+    "isActive": true,
+    "createdAt": "2026-01-21T10:00:00.000Z",
+    "updatedAt": "2026-01-21T10:00:00.000Z"
+  },
+  "profile": {
+    "id": "uuid",
+    "userId": "uuid",
+    "createdAt": "2026-01-21T10:00:00.000Z",
+    "updatedAt": "2026-01-21T10:00:00.000Z",
+    "professionalDetails": {
+      "id": "uuid",
+      "caregiverId": "uuid",
+      "centerName": "Happy Kids Daycare",
+      "role": "Lead Teacher",
+      "experience": 5,
+      "ageGroupHandled": "2-5",
+      "bio": "Passionate early childhood educator with 5 years of experience.",
+      "createdAt": "2026-01-21T10:00:00.000Z",
+      "updatedAt": "2026-01-21T10:00:00.000Z"
+    },
+    "certifications": [
+      {
+        "id": "uuid",
+        "caregiverId": "uuid",
+        "certificateUrl": "https://example.com/certificates/cert1.pdf",
+        "uploadedAt": "2026-01-21T10:00:00.000Z",
+        "createdAt": "2026-01-21T10:00:00.000Z",
+        "updatedAt": "2026-01-21T10:00:00.000Z"
+      }
+    ]
+  }
+}
+```
+
+**Error Responses:**
+
+| Status | Description |
+|--------|-------------|
+| 401 | Unauthorized - Invalid or missing token |
+| 403 | Access denied - Caregiver role required |
+| 404 | Profile not found |
+| 500 | Server error |
+
+---
+
+### GET `/profile/admin`
+
+Get the authenticated admin user's profile.
+
+**Headers:**
+
+```
+Authorization: Bearer <access_token>
+```
+
+**Access:** Admin role only
+
+**Success Response (200):**
+
+```json
+{
+  "message": "Admin profile retrieved successfully",
+  "user": {
+    "id": "uuid",
+    "firstName": "Admin",
+    "middleName": null,
+    "lastName": "User",
+    "email": "admin@example.com",
+    "phoneNumber": "+1999888777",
+    "age": 40,
+    "address": "Admin Office",
+    "role": "Admin",
+    "isActive": true,
+    "createdAt": "2026-01-21T10:00:00.000Z",
+    "updatedAt": "2026-01-21T10:00:00.000Z"
+  }
+}
+```
+
+**Error Responses:**
+
+| Status | Description |
+|--------|-------------|
+| 401 | Unauthorized - Invalid or missing token |
+| 403 | Access denied - Admin role required |
+| 404 | Profile not found |
+| 500 | Server error |
+
+---
+
+### GET `/profile/me`
+
+Get the authenticated user's profile based on their role. Returns role-specific profile data.
+
+**Headers:**
+
+```
+Authorization: Bearer <access_token>
+```
+
+**Access:** All authenticated users (Parent, Caregiver, Admin)
+
+**Success Response (200) - Parent:**
+
+```json
+{
+  "message": "Profile retrieved successfully",
+  "user": {
+    "id": "uuid",
+    "firstName": "John",
+    "middleName": "Michael",
+    "lastName": "Doe",
+    "email": "john.doe@example.com",
+    "phoneNumber": "+1234567890",
+    "age": 35,
+    "address": "123 Main Street, City",
+    "role": "Parent",
+    "isActive": true,
+    "createdAt": "2026-01-21T10:00:00.000Z",
+    "updatedAt": "2026-01-21T10:00:00.000Z"
+  },
+  "profile": {
+    "id": "uuid",
+    "userId": "uuid",
+    "children": [...]
+  }
+}
+```
+
+**Success Response (200) - Caregiver:**
+
+```json
+{
+  "message": "Profile retrieved successfully",
+  "user": {
+    "id": "uuid",
+    "firstName": "Sarah",
+    "lastName": "Johnson",
+    "email": "sarah.johnson@example.com",
+    "role": "Caregiver",
+    ...
+  },
+  "profile": {
+    "id": "uuid",
+    "userId": "uuid",
+    "professionalDetails": {...},
+    "certifications": [...]
+  }
+}
+```
+
+**Success Response (200) - Admin:**
+
+```json
+{
+  "message": "Profile retrieved successfully",
+  "user": {
+    "id": "uuid",
+    "firstName": "Admin",
+    "lastName": "User",
+    "email": "admin@example.com",
+    "role": "Admin",
+    ...
+  },
+  "profile": null
+}
+```
+
+**Error Responses:**
+
+| Status | Description |
+|--------|-------------|
+| 401 | Unauthorized - Invalid or missing token |
+| 404 | Profile not found |
+| 500 | Server error |
+
+---
+
+### PUT `/profile/me`
+
+Update the authenticated user's basic profile information.
+
+**Headers:**
+
+```
+Authorization: Bearer <access_token>
+```
+
+**Access:** All authenticated users (Parent, Caregiver, Admin)
+
+**Request Body:**
+
+```json
+{
+  "firstName": "John",
+  "middleName": "Michael",
+  "lastName": "Doe",
+  "age": 36,
+  "address": "456 New Street, City",
+  "phoneNumber": "+1234567891"
+}
+```
+
+**Validation Rules:**
+
+| Field | Type | Required | Rules |
+|-------|------|----------|-------|
+| firstName | string | No | 1-100 characters |
+| middleName | string | No | Can be empty or null |
+| lastName | string | No | 1-100 characters |
+| age | integer | No | Minimum 18 |
+| address | string | No | Can be empty or null |
+| phoneNumber | string | No | 6-30 characters, must be unique |
+
+**Success Response (200):**
+
+```json
+{
+  "message": "Profile updated successfully",
+  "user": {
+    "id": "uuid",
+    "firstName": "John",
+    "middleName": "Michael",
+    "lastName": "Doe",
+    "email": "john.doe@example.com",
+    "phoneNumber": "+1234567891",
+    "age": 36,
+    "address": "456 New Street, City",
+    "role": "Parent",
+    "isActive": true,
+    "createdAt": "2026-01-21T10:00:00.000Z",
+    "updatedAt": "2026-01-21T12:00:00.000Z"
+  }
+}
+```
+
+**Error Responses:**
+
+| Status | Description |
+|--------|-------------|
+| 400 | Validation error |
+| 401 | Unauthorized - Invalid or missing token |
+| 404 | User not found |
+| 409 | Phone number already registered |
+| 500 | Server error |
 
 ---
 
