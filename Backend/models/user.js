@@ -51,6 +51,12 @@ const User = sequelize.define("User", {
     isActive: {
         type: DataTypes.BOOLEAN,
         defaultValue: true
+    },
+    // Reference to SecureFile for user's profile photo
+    profilePhotoUrl: {
+        type: DataTypes.UUID,
+        allowNull: true,
+        comment: "References SecureFile.id for the user's profile photo"
     }
 }, {
     tableName: "users",

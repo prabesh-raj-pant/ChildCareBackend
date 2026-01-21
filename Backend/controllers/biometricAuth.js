@@ -5,6 +5,7 @@ import {
   signAccessToken,
   createRefreshToken
 } from "../service/auth.js";
+import { generateFileApiUrl, transformProfileWithImageUrls } from "./file.js";
 
 // Import models
 import User from "../models/user.js";
@@ -189,6 +190,14 @@ export async function biometricLoginParent(req, res) {
         const accessToken = signAccessToken(user);
         const { raw: refreshToken, expiresAt } = await createRefreshToken(user.id, deviceId);
 
+        // Transform profile to include image API URLs
+        const transformedProfile = parentProfile
+          ? transformProfileWithImageUrls(
+              parentProfile.toJSON ? parentProfile.toJSON() : parentProfile,
+              'parent'
+            )
+          : null;
+
         return res.json({
             message: "Biometric login successful",
             user: {
@@ -200,9 +209,11 @@ export async function biometricLoginParent(req, res) {
                 phoneNumber: user.phoneNumber,
                 age: user.age,
                 address: user.address,
-                role: user.role
+                role: user.role,
+                profilePhotoUrl: user.profilePhotoUrl,
+                profilePhotoApiUrl: generateFileApiUrl(user.profilePhotoUrl)
             },
-            profile: parentProfile,
+            profile: transformedProfile,
             accessToken,
             refreshToken,
             accessExpiresIn: process.env.ACCESS_EXPIRES_IN || "15m",
@@ -273,6 +284,14 @@ export async function biometricLoginCaregiver(req, res) {
         const accessToken = signAccessToken(user);
         const { raw: refreshToken, expiresAt } = await createRefreshToken(user.id, deviceId);
 
+        // Transform profile to include image API URLs
+        const transformedProfile = caregiverProfile
+          ? transformProfileWithImageUrls(
+              caregiverProfile.toJSON ? caregiverProfile.toJSON() : caregiverProfile,
+              'caregiver'
+            )
+          : null;
+
         return res.json({
             message: "Biometric login successful",
             user: {
@@ -284,9 +303,11 @@ export async function biometricLoginCaregiver(req, res) {
                 phoneNumber: user.phoneNumber,
                 age: user.age,
                 address: user.address,
-                role: user.role
+                role: user.role,
+                profilePhotoUrl: user.profilePhotoUrl,
+                profilePhotoApiUrl: generateFileApiUrl(user.profilePhotoUrl)
             },
-            profile: caregiverProfile,
+            profile: transformedProfile,
             accessToken,
             refreshToken,
             accessExpiresIn: process.env.ACCESS_EXPIRES_IN || "15m",

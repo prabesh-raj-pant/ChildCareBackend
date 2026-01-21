@@ -6,6 +6,7 @@ import {
   createRefreshToken
 } from "../service/auth.js";
 import sequelize from "../connection.js";
+import { generateFileApiUrl, transformProfileWithImageUrls } from "./file.js";
 
 // Import models
 import User from "../models/user.js";
@@ -181,6 +182,14 @@ export async function handleParentLogin(req, res) {
     const device = deviceId || uuidv4();
     const { raw: refreshToken, expiresAt } = await createRefreshToken(user.id, device);
 
+    // Transform profile to include image API URLs
+    const transformedProfile = parentProfile
+      ? transformProfileWithImageUrls(
+          parentProfile.toJSON ? parentProfile.toJSON() : parentProfile,
+          'parent'
+        )
+      : null;
+
     return res.json({
       message: "Login successful",
       user: {
@@ -192,9 +201,11 @@ export async function handleParentLogin(req, res) {
         phoneNumber: user.phoneNumber,
         age: user.age,
         address: user.address,
-        role: user.role
+        role: user.role,
+        profilePhotoUrl: user.profilePhotoUrl,
+        profilePhotoApiUrl: generateFileApiUrl(user.profilePhotoUrl)
       },
-      profile: parentProfile,
+      profile: transformedProfile,
       accessToken,
       refreshToken,
       accessExpiresIn: process.env.ACCESS_EXPIRES_IN || "15m",

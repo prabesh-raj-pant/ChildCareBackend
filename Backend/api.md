@@ -175,7 +175,9 @@ Login as a parent user.
     "phoneNumber": "+1234567890",
     "age": 35,
     "address": "123 Main Street, City",
-    "role": "Parent"
+    "role": "Parent",
+    "profilePhotoUrl": "uuid-or-null",
+    "profilePhotoApiUrl": "/files/uuid-or-null"
   },
   "profile": {
     "id": "uuid",
@@ -190,12 +192,16 @@ Login as a parent user.
         "allergies": "Peanuts",
         "medicalConditions": "None",
         "specialCareInstructions": "Needs afternoon nap",
+        "photoUrl": "uuid-or-null",
+        "photoApiUrl": "/files/uuid-or-null",
         "pickupAuthorizations": [
           {
             "id": "uuid",
             "authorizedPersonName": "Grandma Smith",
             "authorizedPersonPhone": "+0987654321",
-            "relationship": "Grandmother"
+            "relationship": "Grandmother",
+            "idProofPhotoUrl": "uuid-or-null",
+            "idProofPhotoApiUrl": "/files/uuid-or-null"
           }
         ]
       }
@@ -207,6 +213,9 @@ Login as a parent user.
   "refreshExpiresAt": "2026-02-20T12:00:00.000Z",
   "deviceId": "device-identifier"
 }
+```
+
+> **Note:** The `profilePhotoApiUrl`, `photoApiUrl`, and `idProofPhotoApiUrl` fields contain API paths that the frontend should use to fetch images. Append the base URL and include the `Authorization` header with a valid access token to preview images.
 ```
 
 **Error Responses:**
@@ -410,7 +419,9 @@ Login as a caregiver user.
     "phoneNumber": "+1122334455",
     "age": 28,
     "address": "456 Oak Avenue, City",
-    "role": "Caregiver"
+    "role": "Caregiver",
+    "profilePhotoUrl": "uuid-or-null",
+    "profilePhotoApiUrl": "/files/uuid-or-null"
   },
   "profile": {
     "id": "uuid",
@@ -426,7 +437,8 @@ Login as a caregiver user.
     "certifications": [
       {
         "id": "uuid",
-        "certificateUrl": "https://example.com/certificates/cert1.pdf",
+        "certificateUrl": "uuid",
+        "certificateApiUrl": "/files/uuid",
         "uploadedAt": "2026-01-21T10:00:00.000Z"
       }
     ]
@@ -437,6 +449,9 @@ Login as a caregiver user.
   "refreshExpiresAt": "2026-02-20T12:00:00.000Z",
   "deviceId": "device-identifier"
 }
+```
+
+> **Note:** The `certificateApiUrl` field contains the API path for fetching certification documents. Use the full URL with authentication header to access files.
 ```
 
 **Error Responses:**
@@ -731,6 +746,8 @@ Authorization: Bearer <access_token>
     "address": "123 Main Street, City",
     "role": "Parent",
     "isActive": true,
+    "profilePhotoUrl": "uuid-or-null",
+    "profilePhotoApiUrl": "/files/uuid-or-null",
     "createdAt": "2026-01-21T10:00:00.000Z",
     "updatedAt": "2026-01-21T10:00:00.000Z"
   },
@@ -750,6 +767,8 @@ Authorization: Bearer <access_token>
         "allergies": "Peanuts",
         "medicalConditions": "None",
         "specialCareInstructions": "Needs afternoon nap",
+        "photoUrl": "uuid-or-null",
+        "photoApiUrl": "/files/uuid-or-null",
         "createdAt": "2026-01-21T10:00:00.000Z",
         "updatedAt": "2026-01-21T10:00:00.000Z",
         "pickupAuthorizations": [
@@ -760,7 +779,8 @@ Authorization: Bearer <access_token>
             "authorizedPersonPhone": "+0987654321",
             "relationship": "Grandmother",
             "idProofType": "Driver's License",
-            "idProofPhotoUrl": "",
+            "idProofPhotoUrl": "uuid-or-null",
+            "idProofPhotoApiUrl": "/files/uuid-or-null",
             "consentDaycarePolicies": true,
             "emergencyMedicalConsent": true,
             "createdAt": "2026-01-21T10:00:00.000Z",
@@ -771,6 +791,11 @@ Authorization: Bearer <access_token>
     ]
   }
 }
+```
+
+> **Frontend Image Preview:** Use the `*ApiUrl` fields (e.g., `profilePhotoApiUrl`, `photoApiUrl`, `idProofPhotoApiUrl`) to fetch images. These are relative API paths that require:
+> 1. Prepending the base URL (e.g., `http://localhost:8000`)
+> 2. Including the `Authorization: Bearer <access_token>` header
 ```
 
 **Error Responses:**
@@ -812,6 +837,8 @@ Authorization: Bearer <access_token>
     "address": "456 Oak Avenue, City",
     "role": "Caregiver",
     "isActive": true,
+    "profilePhotoUrl": "uuid-or-null",
+    "profilePhotoApiUrl": "/files/uuid-or-null",
     "createdAt": "2026-01-21T10:00:00.000Z",
     "updatedAt": "2026-01-21T10:00:00.000Z"
   },
@@ -835,7 +862,8 @@ Authorization: Bearer <access_token>
       {
         "id": "uuid",
         "caregiverId": "uuid",
-        "certificateUrl": "https://example.com/certificates/cert1.pdf",
+        "certificateUrl": "uuid",
+        "certificateApiUrl": "/files/uuid",
         "uploadedAt": "2026-01-21T10:00:00.000Z",
         "createdAt": "2026-01-21T10:00:00.000Z",
         "updatedAt": "2026-01-21T10:00:00.000Z"
@@ -843,6 +871,7 @@ Authorization: Bearer <access_token>
     ]
   }
 }
+```
 ```
 
 **Error Responses:**
@@ -1087,8 +1116,12 @@ Content-Type: multipart/form-data
 {
   "message": "ID proof uploaded successfully",
   "fileId": "uuid",
-  "originalName": "id-photo.jpg"
+  "originalName": "id-photo.jpg",
+  "imageUrl": "/files/uuid"
 }
+```
+
+> **Frontend Usage:** Use the `imageUrl` with the base URL and Authorization header to preview the uploaded image.
 ```
 
 **Error Responses:**
@@ -1129,15 +1162,18 @@ Content-Type: multipart/form-data
     {
       "fileId": "uuid",
       "certificationId": "uuid",
-      "originalName": "certificate1.pdf"
+      "originalName": "certificate1.pdf",
+      "imageUrl": "/files/uuid"
     },
     {
       "fileId": "uuid",
       "certificationId": "uuid",
-      "originalName": "certificate2.pdf"
+      "originalName": "certificate2.pdf",
+      "imageUrl": "/files/uuid"
     }
   ]
 }
+```
 ```
 
 **Error Responses:**
@@ -1174,7 +1210,8 @@ Content-Type: multipart/form-data
 {
   "message": "Profile photo uploaded successfully",
   "fileId": "uuid",
-  "originalName": "profile.jpg"
+  "originalName": "profile.jpg",
+  "imageUrl": "/files/uuid"
 }
 ```
 
@@ -1204,8 +1241,10 @@ Content-Type: multipart/form-data
 {
   "message": "Child photo uploaded successfully",
   "fileId": "uuid",
-  "originalName": "child.jpg"
+  "originalName": "child.jpg",
+  "imageUrl": "/files/uuid"
 }
+```
 ```
 
 **Error Responses:**
@@ -1389,6 +1428,75 @@ Authorization: Bearer <access_token>
   ]
 }
 ```
+
+---
+
+## Frontend Image Preview Integration
+
+All uploaded images are stored securely and served through authenticated API endpoints. The frontend should use the `*ApiUrl` fields returned in API responses to preview images.
+
+### How to Display Images
+
+1. **Get the API URL**: Use fields like `profilePhotoApiUrl`, `photoApiUrl`, `idProofPhotoApiUrl`, or `certificateApiUrl` from API responses.
+
+2. **Construct the full URL**: Prepend the base URL to the API path:
+   ```
+   http://localhost:8000/files/{fileId}
+   ```
+
+3. **Include Authentication**: All file endpoints require the `Authorization` header with a valid access token.
+
+### Example: Fetching an Image in React/React Native
+
+```javascript
+// Using fetch with authentication
+const fetchImage = async (imageApiUrl) => {
+  const response = await fetch(`${BASE_URL}${imageApiUrl}`, {
+    headers: {
+      'Authorization': `Bearer ${accessToken}`
+    }
+  });
+  const blob = await response.blob();
+  return URL.createObjectURL(blob);
+};
+
+// Or use the URL directly in an <img> tag with a custom fetch
+// Note: Standard <img src> won't work as it doesn't send auth headers
+```
+
+### Example: Using with Axios
+
+```javascript
+const getImageUrl = async (imageApiUrl) => {
+  const response = await axios.get(`${BASE_URL}${imageApiUrl}`, {
+    headers: {
+      'Authorization': `Bearer ${accessToken}`
+    },
+    responseType: 'blob'
+  });
+  return URL.createObjectURL(response.data);
+};
+```
+
+### React Native with FastImage or Image
+
+```javascript
+// Using a custom image component that handles auth
+<AuthenticatedImage 
+  source={{ 
+    uri: `${BASE_URL}${user.profilePhotoApiUrl}`,
+    headers: { 'Authorization': `Bearer ${accessToken}` }
+  }}
+/>
+```
+
+### Response Headers for Images
+
+When fetching images, the API returns:
+- `Content-Type`: The image MIME type (e.g., `image/jpeg`)
+- `Content-Disposition`: `inline; filename="original-name.jpg"`
+- `Cache-Control`: `private, max-age=3600`
+- `X-Content-Type-Options`: `nosniff`
 
 ---
 

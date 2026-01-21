@@ -44,6 +44,12 @@ const Child = sequelize.define("Child", {
     specialCareInstructions: {
         type: DataTypes.TEXT,
         allowNull: true
+    },
+    // Reference to SecureFile for child's photo
+    photoUrl: {
+        type: DataTypes.UUID,
+        allowNull: true,
+        comment: "References SecureFile.id for the child's photo"
     }
 }, {
     tableName: "children",

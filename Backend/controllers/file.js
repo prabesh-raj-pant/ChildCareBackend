@@ -13,6 +13,69 @@ import { getSecureFilePath, deleteFile, UPLOAD_DIRS } from "../middlewares/uploa
 import logger from "../middlewares/logger.js";
 
 /**
+ * Generate the API URL for accessing a secure file
+ * This URL can be used by frontend to fetch/preview the image through authenticated API
+ * @param {string|null} fileId - The UUID of the secure file
+ * @returns {string|null} The API URL to access the file, or null if no fileId
+ */
+export function generateFileApiUrl(fileId) {
+    if (!fileId) return null;
+    return `/files/${fileId}`;
+}
+
+/**
+ * Transform profile data to include proper image API URLs
+ * Converts file IDs stored in database to API URLs that frontend can use
+ * @param {Object} profileData - The profile data object
+ * @param {string} type - Type of profile: 'parent', 'caregiver', or 'user'
+ * @returns {Object} Profile data with image URLs
+ */
+export function transformProfileWithImageUrls(profileData, type = 'user') {
+    if (!profileData) return profileData;
+    
+    const transformed = { ...profileData };
+    
+    // Transform user profile photo
+    if (transformed.profilePhotoUrl) {
+        transformed.profilePhotoApiUrl = generateFileApiUrl(transformed.profilePhotoUrl);
+    }
+    
+    // Transform children photos (for parent profiles)
+    if (transformed.children && Array.isArray(transformed.children)) {
+        transformed.children = transformed.children.map(child => {
+            const childData = child.toJSON ? child.toJSON() : { ...child };
+            if (childData.photoUrl) {
+                childData.photoApiUrl = generateFileApiUrl(childData.photoUrl);
+            }
+            // Transform pickup authorization ID proof photos
+            if (childData.pickupAuthorizations && Array.isArray(childData.pickupAuthorizations)) {
+                childData.pickupAuthorizations = childData.pickupAuthorizations.map(auth => {
+                    const authData = auth.toJSON ? auth.toJSON() : { ...auth };
+                    if (authData.idProofPhotoUrl) {
+                        authData.idProofPhotoApiUrl = generateFileApiUrl(authData.idProofPhotoUrl);
+                    }
+                    return authData;
+                });
+            }
+            return childData;
+        });
+    }
+    
+    // Transform certification URLs (for caregiver profiles)
+    if (transformed.certifications && Array.isArray(transformed.certifications)) {
+        transformed.certifications = transformed.certifications.map(cert => {
+            const certData = cert.toJSON ? cert.toJSON() : { ...cert };
+            if (certData.certificateUrl) {
+                certData.certificateApiUrl = generateFileApiUrl(certData.certificateUrl);
+            }
+            return certData;
+        });
+    }
+    
+    return transformed;
+}
+
+/**
  * Calculate file hash for integrity verification
  */
 function calculateFileHash(filePath) {
@@ -89,7 +152,8 @@ export async function uploadIdProofPhoto(req, res) {
         return res.status(201).json({
             message: "ID proof uploaded successfully",
             fileId: secureFile.id,
-            originalName: secureFile.originalName
+            originalName: secureFile.originalName,
+            imageUrl: `/files/${secureFile.id}`
         });
     } catch (err) {
         logger.error({ msg: "Upload ID proof error", error: err?.message, stack: err?.stack });
@@ -152,7 +216,8 @@ export async function uploadCaregiverCertification(req, res) {
             uploadedFiles.push({
                 fileId: secureFile.id,
                 certificationId: certification.id,
-                originalName: file.originalname
+                originalName: file.originalname,
+                imageUrl: `/files/${secureFile.id}`
             });
         }
 
@@ -214,10 +279,17 @@ export async function uploadUserProfilePhoto(req, res) {
             accessLevel: "public" // Profile photos can be viewed by others
         });
 
+        // Update user with profile photo reference
+        await User.update(
+            { profilePhotoUrl: secureFile.id },
+            { where: { id: req.user.id } }
+        );
+
         return res.status(201).json({
             message: "Profile photo uploaded successfully",
             fileId: secureFile.id,
-            originalName: secureFile.originalName
+            originalName: secureFile.originalName,
+            imageUrl: `/files/${secureFile.id}`
         });
     } catch (err) {
         logger.error({ msg: "Upload profile photo error", error: err?.message, stack: err?.stack });
@@ -292,10 +364,14 @@ export async function uploadChildPhotoHandler(req, res) {
             accessLevel: "parent" // Only parent and authorized caregivers can view
         });
 
+        // Update child with photo reference
+        await child.update({ photoUrl: secureFile.id });
+
         return res.status(201).json({
             message: "Child photo uploaded successfully",
             fileId: secureFile.id,
-            originalName: secureFile.originalName
+            originalName: secureFile.originalName,
+            imageUrl: `/files/${secureFile.id}`
         });
     } catch (err) {
         logger.error({ msg: "Upload child photo error", error: err?.message, stack: err?.stack });

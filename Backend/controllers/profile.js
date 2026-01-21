@@ -8,6 +8,7 @@ import Child from "../models/child.js";
 import PickupAuthorization from "../models/pickupAuthorization.js";
 import CaregiverProfessionalDetails from "../models/caregiverProfessionalDetails.js";
 import CaregiverCertification from "../models/caregiverCertification.js";
+import { generateFileApiUrl, transformProfileWithImageUrls } from "./file.js";
 
 /**
  * Get Parent Profile - Returns the authenticated parent's complete profile
@@ -50,6 +51,12 @@ export async function getParentProfile(req, res) {
       return res.status(404).json({ error: "Parent profile not found" });
     }
 
+    // Transform profile to include image API URLs
+    const transformedProfile = transformProfileWithImageUrls(
+      parentProfile.toJSON ? parentProfile.toJSON() : parentProfile,
+      'parent'
+    );
+
     return res.json({
       message: "Parent profile retrieved successfully",
       user: {
@@ -63,10 +70,12 @@ export async function getParentProfile(req, res) {
         address: user.address,
         role: user.role,
         isActive: user.isActive,
+        profilePhotoUrl: user.profilePhotoUrl,
+        profilePhotoApiUrl: generateFileApiUrl(user.profilePhotoUrl),
         createdAt: user.createdAt,
         updatedAt: user.updatedAt
       },
-      profile: parentProfile
+      profile: transformedProfile
     });
   } catch (err) {
     logger.error({
@@ -119,6 +128,12 @@ export async function getCaregiverProfile(req, res) {
       return res.status(404).json({ error: "Caregiver profile not found" });
     }
 
+    // Transform profile to include image API URLs
+    const transformedProfile = transformProfileWithImageUrls(
+      caregiverProfile.toJSON ? caregiverProfile.toJSON() : caregiverProfile,
+      'caregiver'
+    );
+
     return res.json({
       message: "Caregiver profile retrieved successfully",
       user: {
@@ -132,10 +147,12 @@ export async function getCaregiverProfile(req, res) {
         address: user.address,
         role: user.role,
         isActive: user.isActive,
+        profilePhotoUrl: user.profilePhotoUrl,
+        profilePhotoApiUrl: generateFileApiUrl(user.profilePhotoUrl),
         createdAt: user.createdAt,
         updatedAt: user.updatedAt
       },
-      profile: caregiverProfile
+      profile: transformedProfile
     });
   } catch (err) {
     logger.error({
@@ -188,6 +205,8 @@ export async function getAdminProfile(req, res) {
         address: user.address,
         role: user.role,
         isActive: user.isActive,
+        profilePhotoUrl: user.profilePhotoUrl,
+        profilePhotoApiUrl: generateFileApiUrl(user.profilePhotoUrl),
         createdAt: user.createdAt,
         updatedAt: user.updatedAt
       }
@@ -240,6 +259,12 @@ export async function getMyProfile(req, res) {
           }]
         }]
       });
+      if (profile) {
+        profile = transformProfileWithImageUrls(
+          profile.toJSON ? profile.toJSON() : profile,
+          'parent'
+        );
+      }
     } else if (userRole === "Caregiver") {
       profile = await CaregiverProfile.findOne({
         where: { userId },
@@ -248,6 +273,12 @@ export async function getMyProfile(req, res) {
           { model: CaregiverCertification, as: "certifications" }
         ]
       });
+      if (profile) {
+        profile = transformProfileWithImageUrls(
+          profile.toJSON ? profile.toJSON() : profile,
+          'caregiver'
+        );
+      }
     }
     // Admin doesn't have a separate profile table
 
@@ -264,6 +295,8 @@ export async function getMyProfile(req, res) {
         address: user.address,
         role: user.role,
         isActive: user.isActive,
+        profilePhotoUrl: user.profilePhotoUrl,
+        profilePhotoApiUrl: generateFileApiUrl(user.profilePhotoUrl),
         createdAt: user.createdAt,
         updatedAt: user.updatedAt
       },
@@ -331,6 +364,8 @@ export async function updateMyProfile(req, res) {
         address: user.address,
         role: user.role,
         isActive: user.isActive,
+        profilePhotoUrl: user.profilePhotoUrl,
+        profilePhotoApiUrl: generateFileApiUrl(user.profilePhotoUrl),
         createdAt: user.createdAt,
         updatedAt: user.updatedAt
       }
