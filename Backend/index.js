@@ -13,6 +13,8 @@ import parentAuthRoutes from "./routes/parentAuth.js";
 import caregiverAuthRoutes from "./routes/caregiverAuth.js";
 import profileRoutes from "./routes/profile.js";
 import fileRoutes from "./routes/files.js";
+import activityLogRoutes from "./routes/activityLogs.js";
+import childrenRoutes from "./routes/children.js";
 import staticRouter from "./routes/staticRouter.js";
 import swaggerUi from "swagger-ui-express";
 import swaggerSpec from "./docs/swagger.js";
@@ -80,6 +82,8 @@ app.use("/auth/parent", parentAuthRoutes);
 app.use("/auth/caregiver", caregiverAuthRoutes);
 app.use("/profile", profileRoutes);
 app.use("/files", fileRoutes);
+app.use("/activity-logs", activityLogRoutes);
+app.use("/children", childrenRoutes);
 app.use("/", staticRouter);
 
 

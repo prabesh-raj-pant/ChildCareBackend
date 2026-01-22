@@ -16,7 +16,24 @@ Base URL: `http://localhost:8000`
   - [Get Admin Profile](#get-admin-profile)
   - [Get My Profile](#get-my-profile)
   - [Update My Profile](#update-my-profile)
+- [Children](#children)
+  - [Get All Children](#get-all-children)
+  - [Get Child by ID](#get-child-by-id)
+  - [Create Child](#create-child)
+  - [Update Child](#update-child)
+  - [Delete Child](#delete-child)
+  - [Add Pickup Authorization](#add-pickup-authorization)
+  - [Update Pickup Authorization](#update-pickup-authorization)
+  - [Delete Pickup Authorization](#delete-pickup-authorization)
 - [File Management](#file-management)
+- [Activity Logs](#activity-logs)
+  - [Get Activity Types](#get-activity-types)
+  - [Get Assigned Children](#get-assigned-children)
+  - [Create Activity Log](#create-activity-log)
+  - [Get Activity Logs](#get-activity-logs)
+  - [Get Activity Log by ID](#get-activity-log-by-id)
+  - [Update Activity Log](#update-activity-log)
+  - [Delete Activity Log](#delete-activity-log)
 - [Error Responses](#error-responses)
 
 ---
@@ -1088,6 +1105,501 @@ Authorization: Bearer <access_token>
 
 ---
 
+## Children
+
+All children endpoints require authentication and Parent role.
+
+### GET `/children`
+
+Get all children for the authenticated parent.
+
+**Headers:**
+
+```
+Authorization: Bearer <access_token>
+```
+
+**Success Response (200):**
+
+```json
+{
+  "message": "Children retrieved successfully",
+  "count": 2,
+  "children": [
+    {
+      "id": "uuid",
+      "parentId": "uuid",
+      "fullName": "Jane Doe",
+      "dob": "2020-05-15",
+      "gender": "Female",
+      "gradeClass": "Kindergarten",
+      "allergies": "Peanuts",
+      "medicalConditions": "None",
+      "specialCareInstructions": "Needs afternoon nap",
+      "photoUrl": "uuid-or-null",
+      "photoApiUrl": "/files/uuid-or-null",
+      "createdAt": "2025-01-15T10:30:00.000Z",
+      "updatedAt": "2025-01-15T10:30:00.000Z",
+      "pickupAuthorizations": [
+        {
+          "id": "uuid",
+          "childId": "uuid",
+          "authorizedPersonName": "Grandma Smith",
+          "authorizedPersonPhone": "+0987654321",
+          "relationship": "Grandmother",
+          "idProofType": "Driver's License",
+          "idProofPhotoUrl": "uuid-or-null",
+          "idProofPhotoApiUrl": "/files/uuid-or-null",
+          "consentDaycarePolicies": true,
+          "emergencyMedicalConsent": true,
+          "createdAt": "2025-01-15T10:30:00.000Z",
+          "updatedAt": "2025-01-15T10:30:00.000Z"
+        }
+      ]
+    }
+  ]
+}
+```
+
+**Error Responses:**
+
+| Status | Description |
+|--------|-------------|
+| 401 | Unauthorized - Invalid or missing token |
+| 403 | Access denied - Parent role required |
+| 404 | Parent profile not found |
+| 500 | Server error |
+
+---
+
+### GET `/children/:id`
+
+Get a specific child by ID.
+
+**Headers:**
+
+```
+Authorization: Bearer <access_token>
+```
+
+**URL Parameters:**
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| id | uuid | Child ID |
+
+**Success Response (200):**
+
+```json
+{
+  "message": "Child retrieved successfully",
+  "child": {
+    "id": "uuid",
+    "parentId": "uuid",
+    "fullName": "Jane Doe",
+    "dob": "2020-05-15",
+    "gender": "Female",
+    "gradeClass": "Kindergarten",
+    "allergies": "Peanuts",
+    "medicalConditions": "None",
+    "specialCareInstructions": "Needs afternoon nap",
+    "photoUrl": "uuid-or-null",
+    "photoApiUrl": "/files/uuid-or-null",
+    "createdAt": "2025-01-15T10:30:00.000Z",
+    "updatedAt": "2025-01-15T10:30:00.000Z",
+    "pickupAuthorizations": []
+  }
+}
+```
+
+**Error Responses:**
+
+| Status | Description |
+|--------|-------------|
+| 401 | Unauthorized - Invalid or missing token |
+| 403 | Access denied - Parent role required |
+| 404 | Child not found |
+| 500 | Server error |
+
+---
+
+### POST `/children`
+
+Create a new child with optional pickup authorizations.
+
+**Headers:**
+
+```
+Authorization: Bearer <access_token>
+```
+
+**Request Body:**
+
+```json
+{
+  "fullName": "Jane Doe",
+  "dob": "2020-05-15",
+  "gender": "Female",
+  "gradeClass": "Kindergarten",
+  "allergies": "Peanuts",
+  "medicalConditions": "None",
+  "specialCareInstructions": "Needs afternoon nap",
+  "pickupAuthorizations": [
+    {
+      "authorizedPersonName": "Grandma Smith",
+      "authorizedPersonPhone": "+0987654321",
+      "relationship": "Grandmother",
+      "idProofType": "Driver's License",
+      "consentDaycarePolicies": true,
+      "emergencyMedicalConsent": true
+    }
+  ]
+}
+```
+
+**Validation Rules:**
+
+| Field | Type | Required | Rules |
+|-------|------|----------|-------|
+| fullName | string | Yes | 1-200 characters |
+| dob | date | Yes | ISO date format (YYYY-MM-DD) |
+| gender | string | Yes | "Male", "Female", or "Other" |
+| gradeClass | string | No | - |
+| allergies | string | No | - |
+| medicalConditions | string | No | - |
+| specialCareInstructions | string | No | - |
+| pickupAuthorizations | array | No | - |
+
+**Success Response (201):**
+
+```json
+{
+  "message": "Child created successfully",
+  "child": {
+    "id": "uuid",
+    "parentId": "uuid",
+    "fullName": "Jane Doe",
+    "dob": "2020-05-15",
+    "gender": "Female",
+    "gradeClass": "Kindergarten",
+    "allergies": "Peanuts",
+    "medicalConditions": "None",
+    "specialCareInstructions": "Needs afternoon nap",
+    "photoUrl": null,
+    "photoApiUrl": null,
+    "createdAt": "2025-01-15T10:30:00.000Z",
+    "updatedAt": "2025-01-15T10:30:00.000Z",
+    "pickupAuthorizations": []
+  }
+}
+```
+
+**Error Responses:**
+
+| Status | Description |
+|--------|-------------|
+| 400 | Validation error |
+| 401 | Unauthorized - Invalid or missing token |
+| 403 | Access denied - Parent role required |
+| 404 | Parent profile not found |
+| 500 | Server error |
+
+---
+
+### PUT `/children/:id`
+
+Update a child's information.
+
+**Headers:**
+
+```
+Authorization: Bearer <access_token>
+```
+
+**URL Parameters:**
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| id | uuid | Child ID |
+
+**Request Body:**
+
+```json
+{
+  "fullName": "Jane Doe Updated",
+  "gradeClass": "1st Grade",
+  "allergies": "Peanuts, Shellfish"
+}
+```
+
+**Validation Rules:**
+
+| Field | Type | Required | Rules |
+|-------|------|----------|-------|
+| fullName | string | No | 1-200 characters |
+| dob | date | No | ISO date format (YYYY-MM-DD) |
+| gender | string | No | "Male", "Female", or "Other" |
+| gradeClass | string | No | - |
+| allergies | string | No | - |
+| medicalConditions | string | No | - |
+| specialCareInstructions | string | No | - |
+
+**Success Response (200):**
+
+```json
+{
+  "message": "Child updated successfully",
+  "child": {
+    "id": "uuid",
+    "parentId": "uuid",
+    "fullName": "Jane Doe Updated",
+    "dob": "2020-05-15",
+    "gender": "Female",
+    "gradeClass": "1st Grade",
+    "allergies": "Peanuts, Shellfish",
+    "medicalConditions": "None",
+    "specialCareInstructions": "Needs afternoon nap",
+    "photoUrl": null,
+    "photoApiUrl": null,
+    "createdAt": "2025-01-15T10:30:00.000Z",
+    "updatedAt": "2025-01-15T11:00:00.000Z",
+    "pickupAuthorizations": []
+  }
+}
+```
+
+**Error Responses:**
+
+| Status | Description |
+|--------|-------------|
+| 400 | Validation error |
+| 401 | Unauthorized - Invalid or missing token |
+| 403 | Access denied - Parent role required |
+| 404 | Child not found |
+| 500 | Server error |
+
+---
+
+### DELETE `/children/:id`
+
+Delete a child and all associated pickup authorizations.
+
+**Headers:**
+
+```
+Authorization: Bearer <access_token>
+```
+
+**URL Parameters:**
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| id | uuid | Child ID |
+
+**Success Response (200):**
+
+```json
+{
+  "message": "Child deleted successfully",
+  "deletedChildId": "uuid"
+}
+```
+
+**Error Responses:**
+
+| Status | Description |
+|--------|-------------|
+| 401 | Unauthorized - Invalid or missing token |
+| 403 | Access denied - Parent role required |
+| 404 | Child not found |
+| 500 | Server error |
+
+---
+
+### POST `/children/:id/pickup-authorizations`
+
+Add a pickup authorization for a child.
+
+**Headers:**
+
+```
+Authorization: Bearer <access_token>
+```
+
+**URL Parameters:**
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| id | uuid | Child ID |
+
+**Request Body:**
+
+```json
+{
+  "authorizedPersonName": "Uncle Bob",
+  "authorizedPersonPhone": "+1122334455",
+  "relationship": "Uncle",
+  "idProofType": "Passport",
+  "consentDaycarePolicies": true,
+  "emergencyMedicalConsent": true
+}
+```
+
+**Validation Rules:**
+
+| Field | Type | Required | Rules |
+|-------|------|----------|-------|
+| authorizedPersonName | string | Yes | 1-200 characters |
+| authorizedPersonPhone | string | Yes | 6-30 characters |
+| relationship | string | Yes | 1-100 characters |
+| idProofType | string | No | - |
+| idProofPhotoUrl | string | No | Valid URI |
+| consentDaycarePolicies | boolean | No | Default: false |
+| emergencyMedicalConsent | boolean | No | Default: false |
+
+**Success Response (201):**
+
+```json
+{
+  "message": "Pickup authorization added successfully",
+  "pickupAuthorization": {
+    "id": "uuid",
+    "childId": "uuid",
+    "authorizedPersonName": "Uncle Bob",
+    "authorizedPersonPhone": "+1122334455",
+    "relationship": "Uncle",
+    "idProofType": "Passport",
+    "idProofPhotoUrl": null,
+    "idProofPhotoApiUrl": null,
+    "consentDaycarePolicies": true,
+    "emergencyMedicalConsent": true,
+    "createdAt": "2025-01-15T10:30:00.000Z",
+    "updatedAt": "2025-01-15T10:30:00.000Z"
+  }
+}
+```
+
+**Error Responses:**
+
+| Status | Description |
+|--------|-------------|
+| 400 | Validation error |
+| 401 | Unauthorized - Invalid or missing token |
+| 403 | Access denied - Parent role required |
+| 404 | Child not found |
+| 500 | Server error |
+
+---
+
+### PUT `/children/:childId/pickup-authorizations/:authId`
+
+Update an existing pickup authorization.
+
+**Headers:**
+
+```
+Authorization: Bearer <access_token>
+```
+
+**URL Parameters:**
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| childId | uuid | Child ID |
+| authId | uuid | Pickup Authorization ID |
+
+**Request Body:**
+
+```json
+{
+  "authorizedPersonName": "Uncle Robert",
+  "authorizedPersonPhone": "+1122334455",
+  "relationship": "Uncle"
+}
+```
+
+**Validation Rules:**
+
+| Field | Type | Required | Rules |
+|-------|------|----------|-------|
+| authorizedPersonName | string | No | 1-200 characters |
+| authorizedPersonPhone | string | No | 6-30 characters |
+| relationship | string | No | 1-100 characters |
+| idProofType | string | No | - |
+| consentDaycarePolicies | boolean | No | - |
+| emergencyMedicalConsent | boolean | No | - |
+
+**Success Response (200):**
+
+```json
+{
+  "message": "Pickup authorization updated successfully",
+  "pickupAuthorization": {
+    "id": "uuid",
+    "childId": "uuid",
+    "authorizedPersonName": "Uncle Robert",
+    "authorizedPersonPhone": "+1122334455",
+    "relationship": "Uncle",
+    "idProofType": "Passport",
+    "idProofPhotoUrl": null,
+    "idProofPhotoApiUrl": null,
+    "consentDaycarePolicies": true,
+    "emergencyMedicalConsent": true,
+    "createdAt": "2025-01-15T10:30:00.000Z",
+    "updatedAt": "2025-01-15T11:00:00.000Z"
+  }
+}
+```
+
+**Error Responses:**
+
+| Status | Description |
+|--------|-------------|
+| 400 | Validation error |
+| 401 | Unauthorized - Invalid or missing token |
+| 403 | Access denied - Parent role required |
+| 404 | Child or pickup authorization not found |
+| 500 | Server error |
+
+---
+
+### DELETE `/children/:childId/pickup-authorizations/:authId`
+
+Delete a pickup authorization.
+
+**Headers:**
+
+```
+Authorization: Bearer <access_token>
+```
+
+**URL Parameters:**
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| childId | uuid | Child ID |
+| authId | uuid | Pickup Authorization ID |
+
+**Success Response (200):**
+
+```json
+{
+  "message": "Pickup authorization deleted successfully",
+  "deletedPickupAuthorizationId": "uuid"
+}
+```
+
+**Error Responses:**
+
+| Status | Description |
+|--------|-------------|
+| 401 | Unauthorized - Invalid or missing token |
+| 403 | Access denied - Parent role required |
+| 404 | Child or pickup authorization not found |
+| 500 | Server error |
+
+---
+
 ## File Management
 
 All file endpoints require authentication.
@@ -1497,6 +2009,427 @@ When fetching images, the API returns:
 - `Content-Disposition`: `inline; filename="original-name.jpg"`
 - `Cache-Control`: `private, max-age=3600`
 - `X-Content-Type-Options`: `nosniff`
+
+---
+
+## Activity Logs
+
+Caregivers can log daily activities for children assigned to them by an admin. Activities include attendance, meals, naps, play, learning, hygiene, and incidents.
+
+---
+
+### GET `/activity-logs/types`
+
+Get the list of available activity types for dropdown menu.
+
+**Headers:**
+
+```
+Authorization: Bearer <access_token>
+```
+
+**Access:** All authenticated users
+
+**Success Response (200):**
+
+```json
+{
+  "message": "Activity types retrieved successfully",
+  "activityTypes": [
+    { "value": "attendance", "label": "Attendance" },
+    { "value": "meal", "label": "Meal" },
+    { "value": "nap", "label": "Nap" },
+    { "value": "play", "label": "Play" },
+    { "value": "learning", "label": "Learning" },
+    { "value": "hygiene", "label": "Hygiene" },
+    { "value": "incident", "label": "Incident" }
+  ]
+}
+```
+
+---
+
+### GET `/activity-logs/assigned-children`
+
+Get the list of children assigned to the logged-in caregiver for dropdown menu.
+
+**Headers:**
+
+```
+Authorization: Bearer <access_token>
+```
+
+**Access:** Caregiver role only
+
+**Success Response (200):**
+
+```json
+{
+  "message": "Assigned children retrieved successfully",
+  "children": [
+    {
+      "id": "uuid",
+      "fullName": "Jane Doe",
+      "dob": "2020-05-15",
+      "gender": "Female",
+      "gradeClass": "Kindergarten",
+      "photoUrl": "uuid-or-null",
+      "photoApiUrl": "/files/uuid-or-null",
+      "assignmentId": "uuid",
+      "assignedAt": "2026-01-21T10:00:00.000Z"
+    }
+  ]
+}
+```
+
+**Error Responses:**
+
+| Status | Description |
+|--------|-------------|
+| 401 | Unauthorized |
+| 403 | Access denied - Caregiver role required |
+| 404 | Caregiver profile not found |
+| 500 | Server error |
+
+---
+
+### POST `/activity-logs`
+
+Create a new activity log for a child assigned to the caregiver.
+
+**Headers:**
+
+```
+Authorization: Bearer <access_token>
+Content-Type: multipart/form-data
+```
+
+**Access:** Caregiver role only
+
+**Request Body (multipart/form-data):**
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| childId | uuid | Yes | ID of the child (from assigned children dropdown) |
+| activityType | string | Yes | One of: attendance, meal, nap, play, learning, hygiene, incident |
+| notes | string | No | Observations or notes about the activity |
+| activityTime | ISO datetime | No | Time of activity (defaults to current time) |
+| photo | file | No | Optional photo (JPEG, PNG, GIF, WebP, max 5MB) |
+
+**Example Request:**
+
+```
+POST /activity-logs
+Content-Type: multipart/form-data
+
+childId: "550e8400-e29b-41d4-a716-446655440000"
+activityType: "meal"
+notes: "Ate all vegetables today. Good appetite."
+activityTime: "2026-01-21T12:30:00.000Z"
+photo: [binary file data]
+```
+
+**Success Response (201):**
+
+```json
+{
+  "message": "Activity log created successfully",
+  "activityLog": {
+    "id": "uuid",
+    "childId": "uuid",
+    "caregiverId": "uuid",
+    "activityType": "meal",
+    "notes": "Ate all vegetables today. Good appetite.",
+    "photoUrl": "uuid-or-null",
+    "photoApiUrl": "/files/uuid-or-null",
+    "activityTime": "2026-01-21T12:30:00.000Z",
+    "createdAt": "2026-01-21T12:35:00.000Z",
+    "updatedAt": "2026-01-21T12:35:00.000Z",
+    "child": {
+      "id": "uuid",
+      "fullName": "Jane Doe",
+      "photoUrl": "uuid-or-null",
+      "photoApiUrl": "/files/uuid-or-null"
+    }
+  }
+}
+```
+
+**Error Responses:**
+
+| Status | Description |
+|--------|-------------|
+| 400 | Validation error - missing or invalid fields |
+| 401 | Unauthorized |
+| 403 | Access denied - Caregiver role required or child not assigned |
+| 404 | Caregiver profile not found |
+| 500 | Server error |
+
+---
+
+### GET `/activity-logs`
+
+Get activity logs created by the caregiver with optional filters and pagination.
+
+**Headers:**
+
+```
+Authorization: Bearer <access_token>
+```
+
+**Access:** Caregiver role only
+
+**Query Parameters:**
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| childId | uuid | No | Filter by child ID |
+| activityType | string | No | Filter by activity type |
+| startDate | ISO datetime | No | Filter logs from this date |
+| endDate | ISO datetime | No | Filter logs until this date |
+| page | integer | No | Page number (default: 1) |
+| limit | integer | No | Items per page (default: 20) |
+
+**Example Request:**
+
+```
+GET /activity-logs?childId=uuid&activityType=meal&page=1&limit=10
+```
+
+**Success Response (200):**
+
+```json
+{
+  "message": "Activity logs retrieved successfully",
+  "activityLogs": [
+    {
+      "id": "uuid",
+      "childId": "uuid",
+      "caregiverId": "uuid",
+      "activityType": "meal",
+      "notes": "Ate all vegetables today.",
+      "photoUrl": "uuid-or-null",
+      "photoApiUrl": "/files/uuid-or-null",
+      "activityTime": "2026-01-21T12:30:00.000Z",
+      "createdAt": "2026-01-21T12:35:00.000Z",
+      "updatedAt": "2026-01-21T12:35:00.000Z",
+      "child": {
+        "id": "uuid",
+        "fullName": "Jane Doe",
+        "photoUrl": "uuid-or-null",
+        "photoApiUrl": "/files/uuid-or-null"
+      }
+    }
+  ],
+  "pagination": {
+    "total": 50,
+    "page": 1,
+    "limit": 10,
+    "totalPages": 5
+  }
+}
+```
+
+**Error Responses:**
+
+| Status | Description |
+|--------|-------------|
+| 401 | Unauthorized |
+| 403 | Access denied - Caregiver role required |
+| 404 | Caregiver profile not found |
+| 500 | Server error |
+
+---
+
+### GET `/activity-logs/:id`
+
+Get a single activity log by ID.
+
+**Headers:**
+
+```
+Authorization: Bearer <access_token>
+```
+
+**Access:** Caregiver role only (only logs created by the caregiver)
+
+**URL Parameters:**
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| id | uuid | Activity log ID |
+
+**Success Response (200):**
+
+```json
+{
+  "message": "Activity log retrieved successfully",
+  "activityLog": {
+    "id": "uuid",
+    "childId": "uuid",
+    "caregiverId": "uuid",
+    "activityType": "nap",
+    "notes": "Slept for 2 hours. Woke up happy.",
+    "photoUrl": "uuid-or-null",
+    "photoApiUrl": "/files/uuid-or-null",
+    "activityTime": "2026-01-21T14:00:00.000Z",
+    "createdAt": "2026-01-21T14:05:00.000Z",
+    "updatedAt": "2026-01-21T14:05:00.000Z",
+    "child": {
+      "id": "uuid",
+      "fullName": "Jane Doe",
+      "dob": "2020-05-15",
+      "gender": "Female",
+      "gradeClass": "Kindergarten",
+      "photoUrl": "uuid-or-null",
+      "photoApiUrl": "/files/uuid-or-null"
+    }
+  }
+}
+```
+
+**Error Responses:**
+
+| Status | Description |
+|--------|-------------|
+| 401 | Unauthorized |
+| 403 | Access denied - Caregiver role required |
+| 404 | Activity log not found |
+| 500 | Server error |
+
+---
+
+### PUT `/activity-logs/:id`
+
+Update an existing activity log.
+
+**Headers:**
+
+```
+Authorization: Bearer <access_token>
+Content-Type: multipart/form-data
+```
+
+**Access:** Caregiver role only (only logs created by the caregiver)
+
+**URL Parameters:**
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| id | uuid | Activity log ID |
+
+**Request Body (multipart/form-data):**
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| activityType | string | No | One of: attendance, meal, nap, play, learning, hygiene, incident |
+| notes | string | No | Updated observations or notes |
+| activityTime | ISO datetime | No | Updated time of activity |
+| photo | file | No | New photo (replaces existing) |
+
+**Success Response (200):**
+
+```json
+{
+  "message": "Activity log updated successfully",
+  "activityLog": {
+    "id": "uuid",
+    "childId": "uuid",
+    "caregiverId": "uuid",
+    "activityType": "meal",
+    "notes": "Updated notes here.",
+    "photoUrl": "uuid-or-null",
+    "photoApiUrl": "/files/uuid-or-null",
+    "activityTime": "2026-01-21T12:30:00.000Z",
+    "createdAt": "2026-01-21T12:35:00.000Z",
+    "updatedAt": "2026-01-21T13:00:00.000Z",
+    "child": {
+      "id": "uuid",
+      "fullName": "Jane Doe",
+      "photoUrl": "uuid-or-null",
+      "photoApiUrl": "/files/uuid-or-null"
+    }
+  }
+}
+```
+
+**Error Responses:**
+
+| Status | Description |
+|--------|-------------|
+| 400 | Validation error |
+| 401 | Unauthorized |
+| 403 | Access denied - Caregiver role required |
+| 404 | Activity log not found |
+| 500 | Server error |
+
+---
+
+### DELETE `/activity-logs/:id`
+
+Delete an activity log.
+
+**Headers:**
+
+```
+Authorization: Bearer <access_token>
+```
+
+**Access:** Caregiver role only (only logs created by the caregiver)
+
+**URL Parameters:**
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| id | uuid | Activity log ID |
+
+**Success Response (204):**
+
+No content.
+
+**Error Responses:**
+
+| Status | Description |
+|--------|-------------|
+| 401 | Unauthorized |
+| 403 | Access denied - Caregiver role required |
+| 404 | Activity log not found |
+| 500 | Server error |
+
+---
+
+## Activity Log Database Schema
+
+### activity_logs Table
+
+| Column | Type | Description |
+|--------|------|-------------|
+| id | UUID | Primary key |
+| childId | UUID | Foreign key to children table |
+| caregiverId | UUID | Foreign key to caregiver_profiles table |
+| activityType | ENUM | attendance, meal, nap, play, learning, hygiene, incident |
+| notes | TEXT | Optional observations |
+| photoUrl | UUID | Optional reference to secure_files table |
+| activityTime | TIMESTAMP | When the activity occurred |
+| createdAt | TIMESTAMP | Record creation time |
+| updatedAt | TIMESTAMP | Record update time |
+
+### child_caregiver_assignments Table
+
+This table is used by admins to assign children to caregivers:
+
+| Column | Type | Description |
+|--------|------|-------------|
+| id | UUID | Primary key |
+| childId | UUID | Foreign key to children table |
+| caregiverId | UUID | Foreign key to caregiver_profiles table |
+| assignedBy | UUID | Admin user who made the assignment |
+| startDate | DATE | Assignment start date |
+| endDate | DATE | Assignment end date (null = ongoing) |
+| isActive | BOOLEAN | Whether assignment is active |
+| notes | TEXT | Optional notes |
+| createdAt | TIMESTAMP | Record creation time |
+| updatedAt | TIMESTAMP | Record update time |
 
 ---
 

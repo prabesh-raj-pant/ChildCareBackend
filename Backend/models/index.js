@@ -11,6 +11,8 @@ import CaregiverProfessionalDetails from "./caregiverProfessionalDetails.js";
 import CaregiverCertification from "./caregiverCertification.js";
 import SecureFile from "./secureFile.js";
 import BiometricToken from "./biometricToken.js";
+import ChildCaregiverAssignment from "./childCaregiverAssignment.js";
+import ActivityLog from "./activityLog.js";
 
 export {
     User,
@@ -22,7 +24,9 @@ export {
     CaregiverProfessionalDetails,
     CaregiverCertification,
     SecureFile,
-    BiometricToken
+    BiometricToken,
+    ChildCaregiverAssignment,
+    ActivityLog
 };
 
 export default {
@@ -35,5 +39,7 @@ export default {
     CaregiverProfessionalDetails,
     CaregiverCertification,
     SecureFile,
-    BiometricToken
+    BiometricToken,
+    ChildCaregiverAssignment,
+    ActivityLog
 };
