@@ -11,10 +11,13 @@ import logReqRes from "./middlewares/logReqRes.js";
 import { connectPostgres } from "./connection.js";
 import parentAuthRoutes from "./routes/parentAuth.js";
 import caregiverAuthRoutes from "./routes/caregiverAuth.js";
+import adminAuthRoutes from "./routes/adminAuth.js";
 import profileRoutes from "./routes/profile.js";
 import fileRoutes from "./routes/files.js";
 import activityLogRoutes from "./routes/activityLogs.js";
 import childrenRoutes from "./routes/children.js";
+import childCaregiverAssignmentRoutes from "./routes/childCaregiverAssignments.js";
+import adminRoutes from "./routes/admin.js";
 import staticRouter from "./routes/staticRouter.js";
 import swaggerUi from "swagger-ui-express";
 import swaggerSpec from "./docs/swagger.js";
@@ -80,10 +83,13 @@ app.use(logReqRes);
 // routes
 app.use("/auth/parent", parentAuthRoutes);
 app.use("/auth/caregiver", caregiverAuthRoutes);
+app.use("/auth/admin", adminAuthRoutes);
 app.use("/profile", profileRoutes);
 app.use("/files", fileRoutes);
 app.use("/activity-logs", activityLogRoutes);
 app.use("/children", childrenRoutes);
+app.use("/assignments", childCaregiverAssignmentRoutes);
+app.use("/admin", adminRoutes);
 app.use("/", staticRouter);
 
 

@@ -14,7 +14,7 @@ const sequelize = new Sequelize(
     host: process.env.DB_HOST || "localhost",
     port: parseInt(process.env.DB_PORT || "5432", 10),
     dialect: "postgres",
-    logging: process.env.NODE_ENV === "development" ? console.log : false,
+    logging: false, // Set to console.log to debug SQL queries
     pool: {
       max: 10,
       min: 0,
@@ -26,8 +26,9 @@ const sequelize = new Sequelize(
 
 export async function connectPostgres() {
   await sequelize.authenticate();
-  // Sync all models (use { alter: true } in dev, { force: false } in prod)
-  await sequelize.sync({ alter: process.env.NODE_ENV === "development" });
+  // Sync models: use { alter: true } only when schema changes, { force: false } for production
+  // Set to false for normal operation to avoid verbose output
+  await sequelize.sync({ alter: false });
   return sequelize;
 }
 

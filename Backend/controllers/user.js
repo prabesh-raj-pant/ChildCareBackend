@@ -215,6 +215,9 @@ export async function handleUserLogin(req, res) {
         ]
       });
       profileData = caregiverProfile;
+    } else if (role === "Admin") {
+      // Admin users don't have a separate profile - they have full system access
+      profileData = { role: "Admin", permissions: ["full_access"] };
     }
 
     const accessToken = signAccessToken(user);

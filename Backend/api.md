@@ -6,35 +6,132 @@ Base URL: `http://localhost:8000`
 
 ## Table of Contents
 
-- [Authentication](#authentication)
+- [ChildCare Backend API Documentation](#childcare-backend-api-documentation)
+  - [Table of Contents](#table-of-contents)
+  - [Authentication](#authentication)
   - [Parent Authentication](#parent-authentication)
+    - [POST `/auth/parent/signup`](#post-authparentsignup)
+    - [POST `/auth/parent/login`](#post-authparentlogin)
+    - [POST `/auth/parent/logout`](#post-authparentlogout)
   - [Caregiver Authentication](#caregiver-authentication)
+    - [POST `/auth/caregiver/signup`](#post-authcaregiversignup)
+    - [POST `/auth/caregiver/login`](#post-authcaregiverlogin)
+    - [POST `/auth/caregiver/logout`](#post-authcaregiverlogout)
+  - [Admin Authentication](#admin-authentication)
+    - [POST `/auth/admin/signup`](#post-authadminsignup)
+    - [POST `/auth/admin/login`](#post-authadminlogin)
+    - [POST `/auth/admin/refresh`](#post-authadminrefresh)
+    - [POST `/auth/admin/logout`](#post-authadminlogout)
+    - [GET `/auth/admin/devices`](#get-authadmindevices)
+    - [DELETE `/auth/admin/devices/:deviceId`](#delete-authadmindevicesdeviceid)
   - [Biometric Authentication](#biometric-authentication)
-- [Profile](#profile)
-  - [Get Parent Profile](#get-parent-profile)
-  - [Get Caregiver Profile](#get-caregiver-profile)
-  - [Get Admin Profile](#get-admin-profile)
-  - [Get My Profile](#get-my-profile)
-  - [Update My Profile](#update-my-profile)
-- [Children](#children)
-  - [Get All Children](#get-all-children)
-  - [Get Child by ID](#get-child-by-id)
-  - [Create Child](#create-child)
-  - [Update Child](#update-child)
-  - [Delete Child](#delete-child)
-  - [Add Pickup Authorization](#add-pickup-authorization)
-  - [Update Pickup Authorization](#update-pickup-authorization)
-  - [Delete Pickup Authorization](#delete-pickup-authorization)
-- [File Management](#file-management)
-- [Activity Logs](#activity-logs)
-  - [Get Activity Types](#get-activity-types)
-  - [Get Assigned Children](#get-assigned-children)
-  - [Create Activity Log](#create-activity-log)
-  - [Get Activity Logs](#get-activity-logs)
-  - [Get Activity Log by ID](#get-activity-log-by-id)
-  - [Update Activity Log](#update-activity-log)
-  - [Delete Activity Log](#delete-activity-log)
-- [Error Responses](#error-responses)
+    - [Flow](#flow)
+    - [POST `/auth/parent/biometric/login` or `/auth/caregiver/biometric/login`](#post-authparentbiometriclogin-or-authcaregiverbiometriclogin)
+    - [POST `/auth/parent/biometric/enable` or `/auth/caregiver/biometric/enable`](#post-authparentbiometricenable-or-authcaregiverbiometricenable)
+    - [POST `/auth/parent/biometric/disable` or `/auth/caregiver/biometric/disable`](#post-authparentbiometricdisable-or-authcaregiverbiometricdisable)
+    - [GET `/auth/parent/biometric/devices` or `/auth/caregiver/biometric/devices`](#get-authparentbiometricdevices-or-authcaregiverbiometricdevices)
+    - [DELETE `/auth/parent/biometric/revoke-all` or `/auth/caregiver/biometric/revoke-all`](#delete-authparentbiometricrevoke-all-or-authcaregiverbiometricrevoke-all)
+  - [Profile](#profile)
+    - [GET `/profile/parent`](#get-profileparent)
+    - [GET `/profile/me`](#get-profileme)
+    - [PUT `/profile/me`](#put-profileme)
+  - [Children](#children)
+    - [GET `/children`](#get-children)
+    - [GET `/children/:id`](#get-childrenid)
+    - [POST `/children`](#post-children)
+    - [PUT `/children/:id`](#put-childrenid)
+    - [DELETE `/children/:id`](#delete-childrenid)
+    - [POST `/children/:id/pickup-authorizations`](#post-childrenidpickup-authorizations)
+    - [PUT `/children/:childId/pickup-authorizations/:authId`](#put-childrenchildidpickup-authorizationsauthid)
+    - [DELETE `/children/:childId/pickup-authorizations/:authId`](#delete-childrenchildidpickup-authorizationsauthid)
+  - [File Management](#file-management)
+    - [POST `/files/upload/id-proof`](#post-filesuploadid-proof)
+    - [POST `/files/upload/child-photo`](#post-filesuploadchild-photo)
+    - [DELETE `/files/:fileId`](#delete-filesfileid)
+    - [GET `/files`](#get-files)
+  - [Frontend Image Preview Integration](#frontend-image-preview-integration)
+    - [How to Display Images](#how-to-display-images)
+    - [Example: Fetching an Image in React/React Native](#example-fetching-an-image-in-reactreact-native)
+    - [Example: Using with Axios](#example-using-with-axios)
+    - [React Native with FastImage or Image](#react-native-with-fastimage-or-image)
+    - [Response Headers for Images](#response-headers-for-images)
+  - [Activity Logs](#activity-logs)
+    - [GET `/activity-logs/types`](#get-activity-logstypes)
+    - [GET `/activity-logs/assigned-children`](#get-activity-logsassigned-children)
+    - [POST `/activity-logs`](#post-activity-logs)
+    - [GET `/activity-logs`](#get-activity-logs)
+    - [GET `/activity-logs/:id`](#get-activity-logsid)
+    - [PUT `/activity-logs/:id`](#put-activity-logsid)
+    - [DELETE `/activity-logs/:id`](#delete-activity-logsid)
+  - [Activity Log Database Schema](#activity-log-database-schema)
+    - [activity\_logs Table](#activity_logs-table)
+    - [child\_caregiver\_assignments Table](#child_caregiver_assignments-table)
+  - [Child-Caregiver Assignments (Admin)](#child-caregiver-assignments-admin)
+    - [Get All Assignments](#get-all-assignments)
+      - [GET `/assignments`](#get-assignments)
+    - [Get Assignment by ID](#get-assignment-by-id)
+      - [GET `/assignments/:id`](#get-assignmentsid)
+    - [Create Assignment](#create-assignment)
+      - [POST `/assignments`](#post-assignments)
+    - [Update Assignment](#update-assignment)
+      - [PUT `/assignments/:id`](#put-assignmentsid)
+    - [Deactivate Assignment](#deactivate-assignment)
+      - [DELETE `/assignments/:id`](#delete-assignmentsid)
+    - [Get Assignments by Child](#get-assignments-by-child)
+      - [GET `/assignments/child/:childId`](#get-assignmentschildchildid)
+    - [Get Assignments by Caregiver](#get-assignments-by-caregiver)
+      - [GET `/assignments/caregiver/:caregiverId`](#get-assignmentscaregivercaregiverid)
+    - [Bulk Create Assignments](#bulk-create-assignments)
+      - [POST `/assignments/bulk`](#post-assignmentsbulk)
+  - [Admin Panel](#admin-panel)
+    - [Admin Dashboard](#admin-dashboard)
+      - [GET `/admin/dashboard`](#get-admindashboard)
+    - [Admin User Management](#admin-user-management)
+      - [Admin Get All Users](#admin-get-all-users)
+        - [GET `/admin/users`](#get-adminusers)
+      - [Admin Get User by ID](#admin-get-user-by-id)
+        - [GET `/admin/users/:id`](#get-adminusersid)
+      - [Admin Create User](#admin-create-user)
+        - [POST `/admin/users`](#post-adminusers)
+      - [Admin Update User](#admin-update-user)
+        - [PUT `/admin/users/:id`](#put-adminusersid)
+      - [Admin Reset User Password](#admin-reset-user-password)
+        - [POST `/admin/users/:id/reset-password`](#post-adminusersidreset-password)
+      - [Admin Delete User](#admin-delete-user)
+        - [DELETE `/admin/users/:id`](#delete-adminusersid)
+    - [Admin Parent Management](#admin-parent-management)
+      - [Admin Get All Parents](#admin-get-all-parents)
+        - [GET `/admin/parents`](#get-adminparents)
+    - [Admin Caregiver Management](#admin-caregiver-management)
+      - [Admin Get All Caregivers](#admin-get-all-caregivers)
+        - [GET `/admin/caregivers`](#get-admincaregivers)
+      - [Admin Update Caregiver Professional Details](#admin-update-caregiver-professional-details)
+        - [PUT `/admin/caregivers/:id/professional-details`](#put-admincaregiversidprofessional-details)
+    - [Admin Children Management](#admin-children-management)
+      - [Admin Get All Children](#admin-get-all-children)
+        - [GET `/admin/children`](#get-adminchildren)
+      - [Admin Get Child by ID](#admin-get-child-by-id)
+        - [GET `/admin/children/:id`](#get-adminchildrenid)
+      - [Admin Update Child](#admin-update-child)
+        - [PUT `/admin/children/:id`](#put-adminchildrenid)
+      - [Admin Delete Child](#admin-delete-child)
+        - [DELETE `/admin/children/:id`](#delete-adminchildrenid)
+    - [Admin Activity Logs Management](#admin-activity-logs-management)
+      - [Admin Get All Activity Logs](#admin-get-all-activity-logs)
+        - [GET `/admin/activity-logs`](#get-adminactivity-logs)
+      - [Admin Delete Activity Log](#admin-delete-activity-log)
+        - [DELETE `/admin/activity-logs/:id`](#delete-adminactivity-logsid)
+    - [Admin File Management](#admin-file-management)
+      - [Admin Get All Files](#admin-get-all-files)
+        - [GET `/admin/files`](#get-adminfiles)
+      - [Admin Delete File](#admin-delete-file)
+        - [DELETE `/admin/files/:id`](#delete-adminfilesid)
+  - [Error Responses](#error-responses)
+    - [Standard Error Format](#standard-error-format)
+    - [Common HTTP Status Codes](#common-http-status-codes)
+    - [Rate Limiting](#rate-limiting)
+  - [File Access Levels](#file-access-levels)
+  - [Security Features](#security-features)
 
 ---
 
@@ -523,6 +620,242 @@ Logout and revoke the refresh token.
 **Success Response (204):**
 
 No content.
+
+---
+
+## Admin Authentication
+
+Admin users have full system access and can manage all aspects of the ChildCare platform.
+
+> **Note:** Admin signup may require an `adminSecretKey` if configured in the environment.
+
+---
+
+### POST `/auth/admin/signup`
+
+Register a new admin account.
+
+**Request Body:**
+
+```json
+{
+  "firstName": "Admin",
+  "middleName": "",
+  "lastName": "User",
+  "age": 30,
+  "address": "123 Admin Street",
+  "phoneNumber": "+1234567890",
+  "email": "admin@example.com",
+  "password": "SecurePass@123",
+  "adminSecretKey": "optional-secret-key"
+}
+```
+
+**Validation Rules:**
+
+| Field | Type | Required | Rules |
+|-------|------|----------|-------|
+| firstName | string | Yes | 1-100 characters |
+| middleName | string | No | - |
+| lastName | string | Yes | 1-100 characters |
+| age | integer | Yes | Minimum 18 |
+| address | string | No | - |
+| phoneNumber | string | Yes | 6-30 characters |
+| email | string | Yes | Valid email format |
+| password | string | Yes | 8-256 chars, must include uppercase, lowercase, number, special char |
+| adminSecretKey | string | No | Required if ADMIN_SECRET_KEY env var is set |
+
+**Success Response (201):**
+
+```json
+{
+  "message": "Admin registered successfully",
+  "user": {
+    "id": "uuid",
+    "firstName": "Admin",
+    "lastName": "User",
+    "email": "admin@example.com",
+    "role": "Admin"
+  }
+}
+```
+
+**Error Responses:**
+
+| Status | Description |
+|--------|-------------|
+| 400 | Validation error |
+| 403 | Invalid admin secret key |
+| 409 | Email or phone number already registered |
+
+---
+
+### POST `/auth/admin/login`
+
+Login as admin and receive access + refresh tokens.
+
+**Request Body:**
+
+```json
+{
+  "email": "admin@example.com",
+  "password": "SecurePass@123",
+  "deviceId": "optional-device-id"
+}
+```
+
+**Success Response (200):**
+
+```json
+{
+  "message": "Admin logged in successfully",
+  "user": {
+    "id": "uuid",
+    "firstName": "Admin",
+    "middleName": "",
+    "lastName": "User",
+    "email": "admin@example.com",
+    "phoneNumber": "+1234567890",
+    "age": 30,
+    "address": "123 Admin Street",
+    "role": "Admin",
+    "profilePhotoUrl": null
+  },
+  "profile": {
+    "role": "Admin",
+    "permissions": [
+      "manage_users",
+      "manage_parents",
+      "manage_caregivers",
+      "manage_children",
+      "manage_assignments",
+      "manage_activity_logs",
+      "manage_files",
+      "view_dashboard"
+    ]
+  },
+  "accessToken": "eyJhbGciOiJIUzI1...",
+  "refreshToken": "refresh-token-string",
+  "accessExpiresIn": "15m",
+  "refreshExpiresAt": "2026-02-22T10:00:00.000Z",
+  "deviceId": "device-uuid"
+}
+```
+
+**Error Responses:**
+
+| Status | Description |
+|--------|-------------|
+| 401 | Invalid credentials or not an admin account |
+| 403 | Account is deactivated |
+
+---
+
+### POST `/auth/admin/refresh`
+
+Refresh the access token using a valid refresh token.
+
+**Request Body:**
+
+```json
+{
+  "refreshToken": "refresh-token-string",
+  "deviceId": "optional-device-id"
+}
+```
+
+**Success Response (200):**
+
+```json
+{
+  "accessToken": "new-access-token",
+  "refreshToken": "new-refresh-token",
+  "accessExpiresIn": "15m",
+  "refreshExpiresAt": "2026-02-22T10:00:00.000Z",
+  "deviceId": "device-uuid"
+}
+```
+
+**Error Responses:**
+
+| Status | Description |
+|--------|-------------|
+| 401 | Invalid or expired refresh token |
+
+---
+
+### POST `/auth/admin/logout`
+
+Logout and revoke the refresh token.
+
+**Request Body:**
+
+```json
+{
+  "refreshToken": "refresh-token-string"
+}
+```
+
+**Success Response (204):**
+
+No content.
+
+---
+
+### GET `/auth/admin/devices`
+
+List all devices where the admin is logged in.
+
+**Headers:**
+
+```
+Authorization: Bearer <access_token>
+```
+
+**Success Response (200):**
+
+```json
+{
+  "devices": [
+    {
+      "deviceId": "device-uuid",
+      "deviceName": "iPhone 15",
+      "userAgent": "Mozilla/5.0...",
+      "ip": "192.168.1.1",
+      "createdAt": "2026-01-23T10:00:00.000Z",
+      "expiresAt": "2026-02-22T10:00:00.000Z"
+    }
+  ]
+}
+```
+
+---
+
+### DELETE `/auth/admin/devices/:deviceId`
+
+Revoke a specific device's session.
+
+**Headers:**
+
+```
+Authorization: Bearer <access_token>
+```
+
+**Path Parameters:**
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| deviceId | string | Yes | The device ID to revoke |
+
+**Success Response (204):**
+
+No content.
+
+**Error Responses:**
+
+| Status | Description |
+|--------|-------------|
+| 404 | Device not found |
 
 ---
 
@@ -2430,6 +2763,1244 @@ This table is used by admins to assign children to caregivers:
 | notes | TEXT | Optional notes |
 | createdAt | TIMESTAMP | Record creation time |
 | updatedAt | TIMESTAMP | Record update time |
+
+---
+
+## Child-Caregiver Assignments (Admin)
+
+Admin-only endpoints for managing child-caregiver assignments. These endpoints allow administrators to assign children to caregivers for care.
+
+> **Note:** All endpoints in this section require Admin role.
+
+---
+
+### Get All Assignments
+
+#### GET `/assignments`
+
+Retrieve all child-caregiver assignments with optional filtering and pagination.
+
+**Query Parameters:**
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| isActive | boolean | No | Filter by active status |
+| childId | UUID | No | Filter by child ID |
+| caregiverId | UUID | No | Filter by caregiver ID |
+| page | integer | No | Page number (default: 1) |
+| limit | integer | No | Items per page (default: 20) |
+
+**Success Response (200):**
+
+```json
+{
+  "message": "Assignments retrieved successfully",
+  "count": 50,
+  "page": 1,
+  "totalPages": 3,
+  "assignments": [
+    {
+      "id": "uuid",
+      "childId": "uuid",
+      "caregiverId": "uuid",
+      "assignedBy": "uuid",
+      "startDate": "2026-01-01",
+      "endDate": null,
+      "isActive": true,
+      "notes": "Primary caregiver",
+      "createdAt": "2026-01-01T10:00:00.000Z",
+      "updatedAt": "2026-01-01T10:00:00.000Z",
+      "child": {
+        "id": "uuid",
+        "fullName": "Jane Doe",
+        "dob": "2020-05-15",
+        "gender": "Female",
+        "parent": {
+          "user": {
+            "id": "uuid",
+            "firstName": "John",
+            "lastName": "Doe",
+            "email": "john@example.com",
+            "phoneNumber": "+1234567890"
+          }
+        }
+      },
+      "caregiver": {
+        "id": "uuid",
+        "user": {
+          "id": "uuid",
+          "firstName": "Sarah",
+          "lastName": "Smith",
+          "email": "sarah@example.com",
+          "phoneNumber": "+0987654321"
+        }
+      },
+      "assignedByUser": {
+        "id": "uuid",
+        "firstName": "Admin",
+        "lastName": "User",
+        "email": "admin@example.com"
+      }
+    }
+  ]
+}
+```
+
+**Error Responses:**
+
+| Status | Description |
+|--------|-------------|
+| 401 | Unauthorized - Invalid or missing token |
+| 403 | Forbidden - Admin role required |
+
+---
+
+### Get Assignment by ID
+
+#### GET `/assignments/:id`
+
+Retrieve a specific assignment by its ID.
+
+**Path Parameters:**
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| id | UUID | Yes | Assignment ID |
+
+**Success Response (200):**
+
+```json
+{
+  "message": "Assignment retrieved successfully",
+  "assignment": {
+    "id": "uuid",
+    "childId": "uuid",
+    "caregiverId": "uuid",
+    "assignedBy": "uuid",
+    "startDate": "2026-01-01",
+    "endDate": null,
+    "isActive": true,
+    "notes": "Primary caregiver",
+    "child": {
+      "id": "uuid",
+      "fullName": "Jane Doe",
+      "dob": "2020-05-15",
+      "gender": "Female",
+      "gradeClass": "Kindergarten",
+      "allergies": "Peanuts",
+      "medicalConditions": "None",
+      "specialCareInstructions": "Needs afternoon nap"
+    },
+    "caregiver": {
+      "id": "uuid",
+      "user": {
+        "id": "uuid",
+        "firstName": "Sarah",
+        "lastName": "Smith",
+        "email": "sarah@example.com",
+        "phoneNumber": "+0987654321"
+      }
+    },
+    "assignedByUser": {
+      "id": "uuid",
+      "firstName": "Admin",
+      "lastName": "User",
+      "email": "admin@example.com"
+    }
+  }
+}
+```
+
+**Error Responses:**
+
+| Status | Description |
+|--------|-------------|
+| 401 | Unauthorized |
+| 403 | Forbidden - Admin role required |
+| 404 | Assignment not found |
+
+---
+
+### Create Assignment
+
+#### POST `/assignments`
+
+Create a new child-caregiver assignment.
+
+**Request Body:**
+
+```json
+{
+  "childId": "uuid",
+  "caregiverId": "uuid",
+  "startDate": "2026-01-15",
+  "endDate": null,
+  "notes": "Primary caregiver for mornings"
+}
+```
+
+**Validation Rules:**
+
+| Field | Type | Required | Rules |
+|-------|------|----------|-------|
+| childId | UUID | Yes | Valid child ID |
+| caregiverId | UUID | Yes | Valid caregiver ID |
+| startDate | date | No | ISO date format (default: today) |
+| endDate | date | No | ISO date format (null = ongoing) |
+| notes | string | No | Max 1000 characters |
+
+**Success Response (201):**
+
+```json
+{
+  "message": "Assignment created successfully",
+  "assignment": {
+    "id": "uuid",
+    "childId": "uuid",
+    "caregiverId": "uuid",
+    "assignedBy": "uuid",
+    "startDate": "2026-01-15",
+    "endDate": null,
+    "isActive": true,
+    "notes": "Primary caregiver for mornings",
+    "child": { ... },
+    "caregiver": { ... },
+    "assignedByUser": { ... }
+  }
+}
+```
+
+**Error Responses:**
+
+| Status | Description |
+|--------|-------------|
+| 400 | Validation error |
+| 401 | Unauthorized |
+| 403 | Forbidden - Admin role required |
+| 404 | Child or caregiver not found |
+| 409 | Active assignment already exists for this child-caregiver pair |
+
+---
+
+### Update Assignment
+
+#### PUT `/assignments/:id`
+
+Update an existing assignment.
+
+**Path Parameters:**
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| id | UUID | Yes | Assignment ID |
+
+**Request Body:**
+
+```json
+{
+  "startDate": "2026-01-20",
+  "endDate": "2026-06-30",
+  "notes": "Updated notes",
+  "isActive": true
+}
+```
+
+**Validation Rules:**
+
+| Field | Type | Required | Rules |
+|-------|------|----------|-------|
+| startDate | date | No | ISO date format |
+| endDate | date | No | ISO date format |
+| notes | string | No | Max 1000 characters |
+| isActive | boolean | No | Activate/deactivate assignment |
+
+**Success Response (200):**
+
+```json
+{
+  "message": "Assignment updated successfully",
+  "assignment": {
+    "id": "uuid",
+    "childId": "uuid",
+    "caregiverId": "uuid",
+    "startDate": "2026-01-20",
+    "endDate": "2026-06-30",
+    "isActive": true,
+    "notes": "Updated notes",
+    "child": { ... },
+    "caregiver": { ... },
+    "assignedByUser": { ... }
+  }
+}
+```
+
+**Error Responses:**
+
+| Status | Description |
+|--------|-------------|
+| 400 | Validation error |
+| 401 | Unauthorized |
+| 403 | Forbidden - Admin role required |
+| 404 | Assignment not found |
+| 409 | Cannot reactivate - conflict with existing active assignment |
+
+---
+
+### Deactivate Assignment
+
+#### DELETE `/assignments/:id`
+
+Deactivate an assignment (soft delete). Sets `isActive` to false and `endDate` to the current date.
+
+**Path Parameters:**
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| id | UUID | Yes | Assignment ID |
+
+**Success Response (200):**
+
+```json
+{
+  "message": "Assignment deactivated successfully",
+  "assignment": {
+    "id": "uuid",
+    "childId": "uuid",
+    "caregiverId": "uuid",
+    "isActive": false,
+    "endDate": "2026-01-23"
+  }
+}
+```
+
+**Error Responses:**
+
+| Status | Description |
+|--------|-------------|
+| 400 | Assignment is already inactive |
+| 401 | Unauthorized |
+| 403 | Forbidden - Admin role required |
+| 404 | Assignment not found |
+
+---
+
+### Get Assignments by Child
+
+#### GET `/assignments/child/:childId`
+
+Retrieve all assignments for a specific child.
+
+**Path Parameters:**
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| childId | UUID | Yes | Child ID |
+
+**Query Parameters:**
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| isActive | boolean | No | Filter by active status |
+
+**Success Response (200):**
+
+```json
+{
+  "message": "Child assignments retrieved successfully",
+  "childId": "uuid",
+  "count": 2,
+  "assignments": [
+    {
+      "id": "uuid",
+      "caregiverId": "uuid",
+      "startDate": "2026-01-01",
+      "endDate": null,
+      "isActive": true,
+      "notes": "Primary caregiver",
+      "caregiver": {
+        "id": "uuid",
+        "user": {
+          "id": "uuid",
+          "firstName": "Sarah",
+          "lastName": "Smith",
+          "email": "sarah@example.com",
+          "phoneNumber": "+0987654321"
+        }
+      },
+      "assignedByUser": { ... }
+    }
+  ]
+}
+```
+
+**Error Responses:**
+
+| Status | Description |
+|--------|-------------|
+| 401 | Unauthorized |
+| 403 | Forbidden - Admin role required |
+| 404 | Child not found |
+
+---
+
+### Get Assignments by Caregiver
+
+#### GET `/assignments/caregiver/:caregiverId`
+
+Retrieve all assignments for a specific caregiver.
+
+**Path Parameters:**
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| caregiverId | UUID | Yes | Caregiver profile ID |
+
+**Query Parameters:**
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| isActive | boolean | No | Filter by active status |
+
+**Success Response (200):**
+
+```json
+{
+  "message": "Caregiver assignments retrieved successfully",
+  "caregiverId": "uuid",
+  "count": 5,
+  "assignments": [
+    {
+      "id": "uuid",
+      "childId": "uuid",
+      "startDate": "2026-01-01",
+      "endDate": null,
+      "isActive": true,
+      "notes": "Morning shift",
+      "child": {
+        "id": "uuid",
+        "fullName": "Jane Doe",
+        "dob": "2020-05-15",
+        "gender": "Female",
+        "gradeClass": "Kindergarten",
+        "parent": {
+          "user": {
+            "id": "uuid",
+            "firstName": "John",
+            "lastName": "Doe",
+            "email": "john@example.com",
+            "phoneNumber": "+1234567890"
+          }
+        }
+      },
+      "assignedByUser": { ... }
+    }
+  ]
+}
+```
+
+**Error Responses:**
+
+| Status | Description |
+|--------|-------------|
+| 401 | Unauthorized |
+| 403 | Forbidden - Admin role required |
+| 404 | Caregiver not found |
+
+---
+
+### Bulk Create Assignments
+
+#### POST `/assignments/bulk`
+
+Assign multiple children to a single caregiver at once.
+
+**Request Body:**
+
+```json
+{
+  "caregiverId": "uuid",
+  "childIds": ["uuid1", "uuid2", "uuid3"],
+  "startDate": "2026-01-15",
+  "notes": "New group assignment"
+}
+```
+
+**Validation Rules:**
+
+| Field | Type | Required | Rules |
+|-------|------|----------|-------|
+| caregiverId | UUID | Yes | Valid caregiver ID |
+| childIds | array | Yes | Array of valid child UUIDs (min 1) |
+| startDate | date | No | ISO date format (default: today) |
+| notes | string | No | Max 1000 characters |
+
+**Success Response (201):**
+
+```json
+{
+  "message": "Bulk assignments created successfully",
+  "count": 3,
+  "assignments": [
+    {
+      "id": "uuid",
+      "childId": "uuid1",
+      "caregiverId": "uuid",
+      "startDate": "2026-01-15",
+      "isActive": true
+    },
+    {
+      "id": "uuid",
+      "childId": "uuid2",
+      "caregiverId": "uuid",
+      "startDate": "2026-01-15",
+      "isActive": true
+    },
+    {
+      "id": "uuid",
+      "childId": "uuid3",
+      "caregiverId": "uuid",
+      "startDate": "2026-01-15",
+      "isActive": true
+    }
+  ]
+}
+```
+
+**Error Responses:**
+
+| Status | Description |
+|--------|-------------|
+| 400 | Validation error |
+| 401 | Unauthorized |
+| 403 | Forbidden - Admin role required |
+| 404 | Caregiver or some children not found |
+| 409 | Some children already have active assignments with this caregiver |
+
+**409 Conflict Response Example:**
+
+```json
+{
+  "error": "Some children already have active assignments with this caregiver",
+  "existingChildIds": ["uuid2"]
+}
+```
+
+---
+
+## Admin Panel
+
+The Admin Panel provides comprehensive management capabilities for the entire system. All endpoints in this section require Admin role authentication.
+
+> **Note:** All endpoints in this section require Admin role.
+
+---
+
+### Admin Dashboard
+
+#### GET `/admin/dashboard`
+
+Get comprehensive statistics and overview of the system.
+
+**Success Response (200):**
+
+```json
+{
+  "message": "Dashboard statistics retrieved successfully",
+  "stats": {
+    "users": {
+      "total": 150,
+      "active": 142,
+      "parents": 100,
+      "caregivers": 45,
+      "admins": 5,
+      "recentRegistrations": 12
+    },
+    "children": {
+      "total": 180
+    },
+    "assignments": {
+      "active": 175
+    },
+    "activityLogs": {
+      "total": 5000,
+      "today": 85,
+      "breakdown": [
+        { "activityType": "attendance", "count": 1500 },
+        { "activityType": "meal", "count": 1200 },
+        { "activityType": "nap", "count": 800 },
+        { "activityType": "play", "count": 700 },
+        { "activityType": "learning", "count": 400 },
+        { "activityType": "hygiene", "count": 300 },
+        { "activityType": "incident", "count": 100 }
+      ]
+    },
+    "files": {
+      "total": 500
+    }
+  }
+}
+```
+
+---
+
+### Admin User Management
+
+#### Admin Get All Users
+
+##### GET `/admin/users`
+
+Get all users with optional filtering and pagination.
+
+**Query Parameters:**
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| role | string | No | Filter by role (Parent, Caregiver, Admin) |
+| isActive | boolean | No | Filter by active status |
+| search | string | No | Search by name, email, or phone |
+| page | integer | No | Page number (default: 1) |
+| limit | integer | No | Items per page (default: 20) |
+
+**Success Response (200):**
+
+```json
+{
+  "message": "Users retrieved successfully",
+  "count": 150,
+  "page": 1,
+  "totalPages": 8,
+  "users": [
+    {
+      "id": "uuid",
+      "firstName": "John",
+      "middleName": "Michael",
+      "lastName": "Doe",
+      "age": 35,
+      "address": "123 Main St",
+      "phoneNumber": "+1234567890",
+      "email": "john@example.com",
+      "role": "Parent",
+      "isActive": true,
+      "profilePhotoUrl": "uuid",
+      "createdAt": "2026-01-01T10:00:00.000Z",
+      "updatedAt": "2026-01-01T10:00:00.000Z"
+    }
+  ]
+}
+```
+
+---
+
+#### Admin Get User by ID
+
+##### GET `/admin/users/:id`
+
+Get a single user with full profile details.
+
+**Path Parameters:**
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| id | UUID | Yes | User ID |
+
+**Success Response (200):**
+
+```json
+{
+  "message": "User retrieved successfully",
+  "user": {
+    "id": "uuid",
+    "firstName": "John",
+    "lastName": "Doe",
+    "email": "john@example.com",
+    "role": "Parent",
+    "isActive": true,
+    "parentProfile": {
+      "id": "uuid",
+      "children": [
+        {
+          "id": "uuid",
+          "fullName": "Jane Doe",
+          "pickupAuthorizations": [...]
+        }
+      ]
+    },
+    "caregiverProfile": null
+  }
+}
+```
+
+---
+
+#### Admin Create User
+
+##### POST `/admin/users`
+
+Create a new user with any role.
+
+**Request Body:**
+
+```json
+{
+  "firstName": "John",
+  "middleName": "Michael",
+  "lastName": "Doe",
+  "age": 35,
+  "address": "123 Main Street",
+  "phoneNumber": "+1234567890",
+  "email": "john@example.com",
+  "password": "SecurePass@123",
+  "role": "Parent"
+}
+```
+
+**Validation Rules:**
+
+| Field | Type | Required | Rules |
+|-------|------|----------|-------|
+| firstName | string | Yes | 1-100 characters |
+| middleName | string | No | Max 100 characters |
+| lastName | string | Yes | 1-100 characters |
+| age | integer | Yes | Minimum 18 |
+| address | string | No | - |
+| phoneNumber | string | Yes | 6-30 characters |
+| email | string | Yes | Valid email |
+| password | string | Yes | 8-256 characters |
+| role | string | No | Parent, Caregiver, or Admin (default: Parent) |
+
+**Success Response (201):**
+
+```json
+{
+  "message": "User created successfully",
+  "user": {
+    "id": "uuid",
+    "firstName": "John",
+    "lastName": "Doe",
+    "email": "john@example.com",
+    "role": "Parent",
+    "isActive": true
+  }
+}
+```
+
+**Error Responses:**
+
+| Status | Description |
+|--------|-------------|
+| 400 | Validation error |
+| 409 | User with email or phone already exists |
+
+---
+
+#### Admin Update User
+
+##### PUT `/admin/users/:id`
+
+Update a user's information including role.
+
+**Request Body:**
+
+```json
+{
+  "firstName": "John",
+  "lastName": "Smith",
+  "role": "Caregiver",
+  "isActive": true
+}
+```
+
+**Validation Rules:**
+
+| Field | Type | Required | Rules |
+|-------|------|----------|-------|
+| firstName | string | No | 1-100 characters |
+| middleName | string | No | Max 100 characters |
+| lastName | string | No | 1-100 characters |
+| age | integer | No | Minimum 18 |
+| address | string | No | - |
+| phoneNumber | string | No | 6-30 characters |
+| email | string | No | Valid email |
+| role | string | No | Parent, Caregiver, or Admin |
+| isActive | boolean | No | Activate/deactivate user |
+
+**Success Response (200):**
+
+```json
+{
+  "message": "User updated successfully",
+  "user": { ... }
+}
+```
+
+---
+
+#### Admin Reset User Password
+
+##### POST `/admin/users/:id/reset-password`
+
+Reset a user's password.
+
+**Request Body:**
+
+```json
+{
+  "newPassword": "NewSecurePass@456"
+}
+```
+
+**Success Response (200):**
+
+```json
+{
+  "message": "Password reset successfully"
+}
+```
+
+---
+
+#### Admin Delete User
+
+##### DELETE `/admin/users/:id`
+
+Delete or deactivate a user.
+
+**Query Parameters:**
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| permanent | boolean | No | If true, permanently delete. Otherwise soft delete. |
+
+**Success Response (200):**
+
+```json
+{
+  "message": "User deactivated successfully"
+}
+```
+
+**Error Responses:**
+
+| Status | Description |
+|--------|-------------|
+| 400 | Cannot delete your own account |
+| 404 | User not found |
+
+---
+
+### Admin Parent Management
+
+#### Admin Get All Parents
+
+##### GET `/admin/parents`
+
+Get all parents with their profiles and children.
+
+**Query Parameters:**
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| search | string | No | Search by name or email |
+| page | integer | No | Page number (default: 1) |
+| limit | integer | No | Items per page (default: 20) |
+
+**Success Response (200):**
+
+```json
+{
+  "message": "Parents retrieved successfully",
+  "count": 100,
+  "page": 1,
+  "totalPages": 5,
+  "parents": [
+    {
+      "id": "uuid",
+      "userId": "uuid",
+      "user": {
+        "id": "uuid",
+        "firstName": "John",
+        "lastName": "Doe",
+        "email": "john@example.com",
+        "phoneNumber": "+1234567890"
+      },
+      "children": [
+        {
+          "id": "uuid",
+          "fullName": "Jane Doe",
+          "dob": "2020-05-15",
+          "gender": "Female",
+          "pickupAuthorizations": [...]
+        }
+      ]
+    }
+  ]
+}
+```
+
+---
+
+### Admin Caregiver Management
+
+#### Admin Get All Caregivers
+
+##### GET `/admin/caregivers`
+
+Get all caregivers with their profiles, certifications, and assignments.
+
+**Query Parameters:**
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| search | string | No | Search by name or email |
+| page | integer | No | Page number (default: 1) |
+| limit | integer | No | Items per page (default: 20) |
+
+**Success Response (200):**
+
+```json
+{
+  "message": "Caregivers retrieved successfully",
+  "count": 45,
+  "page": 1,
+  "totalPages": 3,
+  "caregivers": [
+    {
+      "id": "uuid",
+      "userId": "uuid",
+      "user": {
+        "id": "uuid",
+        "firstName": "Sarah",
+        "lastName": "Smith",
+        "email": "sarah@example.com"
+      },
+      "professionalDetails": {
+        "centerName": "Happy Kids Daycare",
+        "role": "Lead Caregiver",
+        "experience": 5,
+        "ageGroupHandled": "2-5",
+        "bio": "Experienced childcare professional..."
+      },
+      "certifications": [...],
+      "childAssignments": [
+        {
+          "id": "uuid",
+          "child": { "id": "uuid", "fullName": "Jane Doe" }
+        }
+      ]
+    }
+  ]
+}
+```
+
+---
+
+#### Admin Update Caregiver Professional Details
+
+##### PUT `/admin/caregivers/:id/professional-details`
+
+Update caregiver's professional details.
+
+**Path Parameters:**
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| id | UUID | Yes | Caregiver profile ID |
+
+**Request Body:**
+
+```json
+{
+  "centerName": "Happy Kids Daycare",
+  "role": "Senior Caregiver",
+  "experience": 8,
+  "ageGroupHandled": "0-5",
+  "bio": "Updated professional bio..."
+}
+```
+
+**Success Response (200):**
+
+```json
+{
+  "message": "Professional details updated successfully",
+  "professionalDetails": { ... }
+}
+```
+
+---
+
+### Admin Children Management
+
+#### Admin Get All Children
+
+##### GET `/admin/children`
+
+Get all children across all parents.
+
+**Query Parameters:**
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| search | string | No | Search by name |
+| gender | string | No | Filter by gender (Male, Female, Other) |
+| page | integer | No | Page number (default: 1) |
+| limit | integer | No | Items per page (default: 20) |
+
+**Success Response (200):**
+
+```json
+{
+  "message": "Children retrieved successfully",
+  "count": 180,
+  "page": 1,
+  "totalPages": 9,
+  "children": [
+    {
+      "id": "uuid",
+      "fullName": "Jane Doe",
+      "dob": "2020-05-15",
+      "gender": "Female",
+      "gradeClass": "Kindergarten",
+      "allergies": "Peanuts",
+      "medicalConditions": "None",
+      "specialCareInstructions": "Needs afternoon nap",
+      "parent": {
+        "user": {
+          "id": "uuid",
+          "firstName": "John",
+          "lastName": "Doe",
+          "email": "john@example.com",
+          "phoneNumber": "+1234567890"
+        }
+      },
+      "pickupAuthorizations": [...],
+      "caregiverAssignments": [
+        {
+          "caregiver": {
+            "user": { "firstName": "Sarah", "lastName": "Smith" }
+          }
+        }
+      ]
+    }
+  ]
+}
+```
+
+---
+
+#### Admin Get Child by ID
+
+##### GET `/admin/children/:id`
+
+Get a single child with full details including recent activity logs.
+
+**Success Response (200):**
+
+```json
+{
+  "message": "Child retrieved successfully",
+  "child": {
+    "id": "uuid",
+    "fullName": "Jane Doe",
+    "dob": "2020-05-15",
+    "gender": "Female",
+    "parent": { ... },
+    "pickupAuthorizations": [...],
+    "caregiverAssignments": [...],
+    "activityLogs": [
+      {
+        "id": "uuid",
+        "activityType": "attendance",
+        "notes": "Arrived at 8:00 AM",
+        "activityTime": "2026-01-23T08:00:00.000Z"
+      }
+    ]
+  }
+}
+```
+
+---
+
+#### Admin Update Child
+
+##### PUT `/admin/children/:id`
+
+Update a child's information.
+
+**Request Body:**
+
+```json
+{
+  "fullName": "Jane Marie Doe",
+  "gradeClass": "1st Grade",
+  "allergies": "Peanuts, Dairy",
+  "specialCareInstructions": "Updated care instructions"
+}
+```
+
+**Success Response (200):**
+
+```json
+{
+  "message": "Child updated successfully",
+  "child": { ... }
+}
+```
+
+---
+
+#### Admin Delete Child
+
+##### DELETE `/admin/children/:id`
+
+Permanently delete a child record.
+
+**Success Response (200):**
+
+```json
+{
+  "message": "Child deleted successfully"
+}
+```
+
+---
+
+### Admin Activity Logs Management
+
+#### Admin Get All Activity Logs
+
+##### GET `/admin/activity-logs`
+
+Get all activity logs with filtering options.
+
+**Query Parameters:**
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| childId | UUID | No | Filter by child |
+| caregiverId | UUID | No | Filter by caregiver |
+| activityType | string | No | Filter by type (attendance, meal, nap, play, learning, hygiene, incident) |
+| startDate | date | No | Filter by start date |
+| endDate | date | No | Filter by end date |
+| page | integer | No | Page number (default: 1) |
+| limit | integer | No | Items per page (default: 50) |
+
+**Success Response (200):**
+
+```json
+{
+  "message": "Activity logs retrieved successfully",
+  "count": 5000,
+  "page": 1,
+  "totalPages": 100,
+  "activityLogs": [
+    {
+      "id": "uuid",
+      "activityType": "attendance",
+      "notes": "Arrived on time",
+      "activityTime": "2026-01-23T08:00:00.000Z",
+      "child": {
+        "id": "uuid",
+        "fullName": "Jane Doe",
+        "parent": {
+          "user": { "firstName": "John", "lastName": "Doe" }
+        }
+      },
+      "caregiver": {
+        "user": { "firstName": "Sarah", "lastName": "Smith" }
+      }
+    }
+  ]
+}
+```
+
+---
+
+#### Admin Delete Activity Log
+
+##### DELETE `/admin/activity-logs/:id`
+
+Delete an activity log.
+
+**Success Response (200):**
+
+```json
+{
+  "message": "Activity log deleted successfully"
+}
+```
+
+---
+
+### Admin File Management
+
+#### Admin Get All Files
+
+##### GET `/admin/files`
+
+Get all uploaded files with filtering.
+
+**Query Parameters:**
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| fileCategory | string | No | Filter by category (idProofs, certifications, profilePhotos, childPhotos, general) |
+| uploadedBy | UUID | No | Filter by uploader |
+| isActive | boolean | No | Filter by active status |
+| page | integer | No | Page number (default: 1) |
+| limit | integer | No | Items per page (default: 50) |
+
+**Success Response (200):**
+
+```json
+{
+  "message": "Files retrieved successfully",
+  "count": 500,
+  "page": 1,
+  "totalPages": 10,
+  "files": [
+    {
+      "id": "uuid",
+      "originalName": "photo.jpg",
+      "storedName": "abc123_photo.jpg",
+      "fileCategory": "profilePhotos",
+      "mimeType": "image/jpeg",
+      "fileSize": 1024000,
+      "accessLevel": "owner",
+      "isActive": true,
+      "uploader": {
+        "id": "uuid",
+        "firstName": "John",
+        "lastName": "Doe",
+        "email": "john@example.com"
+      },
+      "createdAt": "2026-01-01T10:00:00.000Z"
+    }
+  ]
+}
+```
+
+---
+
+#### Admin Delete File
+
+##### DELETE `/admin/files/:id`
+
+Delete a file (soft or permanent).
+
+**Query Parameters:**
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| permanent | boolean | No | If true, permanently delete. Otherwise soft delete. |
+
+**Success Response (200):**
+
+```json
+{
+  "message": "File deleted successfully"
+}
+```
 
 ---
 
