@@ -1,0 +1,12 @@
+node_modules
+npm-debug.log
+Dockerfile
+.git
+.gitignore
+.env
+.env.*
+*.log
+secure_uploads
+coverage
+.vscode
+.idea
