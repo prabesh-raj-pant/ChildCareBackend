@@ -24,6 +24,7 @@ jobs:
         with:
           node-version: '18'
           cache: 'npm'
+          cache-dependency-path: Backend/package-lock.json
       - name: Install dependencies
         run: |
           if [ -f Backend/package-lock.json ] || [ -f Backend/yarn.lock ] || [ -f Backend/npm-shrinkwrap.json ]; then
