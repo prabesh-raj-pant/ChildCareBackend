@@ -25,7 +25,12 @@ jobs:
           node-version: '18'
           cache: 'npm'
       - name: Install dependencies
-        run: npm ci
+        run: |
+          if [ -f Backend/package-lock.json ] || [ -f Backend/yarn.lock ] || [ -f Backend/npm-shrinkwrap.json ]; then
+            cd Backend && npm ci
+          else
+            cd Backend && npm install
+          fi
       - name: Run linter (if present)
         run: npm run lint --if-present || true
       - name: Run tests (if present)
