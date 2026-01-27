@@ -55,9 +55,10 @@ jobs:
   deploy:
     needs: build-and-push
     runs-on: ubuntu-latest
-    if: github.ref == 'refs/heads/main' && secrets.SSH_HOST
+    if: github.ref == 'refs/heads/main'
     steps:
-      - name: Deploy to server via SSH
+      - name: Deploy to server via SSH (only if secrets present)
+        if: ${{ secrets.SSH_HOST != '' && secrets.SSH_USER != '' && secrets.SSH_PRIVATE_KEY != '' }}
         uses: appleboy/ssh-action@v0.1.8
         with:
           host: ${{ secrets.SSH_HOST }}
