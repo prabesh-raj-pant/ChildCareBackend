@@ -1,11 +1,10 @@
-
 FROM node:24-alpine
 
 WORKDIR /app
 
 # Install dependencies
 COPY package*.json ./
-RUN npm ci --omit=dev
+RUN if [ -f package-lock.json ]; then npm ci --omit=dev; else npm install --production --no-optional; fi
 
 # Copy source
 COPY . .
