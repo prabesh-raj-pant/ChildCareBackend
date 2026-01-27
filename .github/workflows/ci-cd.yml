@@ -46,7 +46,8 @@ jobs:
 
       - name: Set image name (lowercase)
         run: |
-          echo "IMAGE=$(echo \"$GITHUB_REPOSITORY\" | tr '[:upper:]' '[:lower:]')" >> $GITHUB_ENV
+          IMAGE=$(echo "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]' | tr -d '"')
+          echo IMAGE=$IMAGE >> $GITHUB_ENV
 
       - name: Login to GitHub Container Registry
         uses: docker/login-action@v2
