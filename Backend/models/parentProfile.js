@@ -1,7 +1,7 @@
 import { DataTypes } from "sequelize";
 import sequelize from "../connection.js";
 import User from "./user.js";
-
+ 
 const ParentProfile = sequelize.define("ParentProfile", {
     id: {
         type: DataTypes.UUID,
