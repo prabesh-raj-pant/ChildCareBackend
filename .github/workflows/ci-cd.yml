@@ -27,10 +27,11 @@ jobs:
           cache-dependency-path: Backend/package.json
       - name: Install dependencies
         run: |
-          if [ -f Backend/package-lock.json ] || [ -f Backend/yarn.lock ] || [ -f Backend/npm-shrinkwrap.json ]; then
-            cd Backend && npm ci
+          # defaults.run.working-directory is set to Backend, so run steps execute inside Backend already
+          if [ -f package-lock.json ] || [ -f yarn.lock ] || [ -f npm-shrinkwrap.json ]; then
+            npm ci
           else
-            cd Backend && npm install
+            npm install
           fi
       - name: Run linter (if present)
         run: npm run lint --if-present || true
