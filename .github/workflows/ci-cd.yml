@@ -66,8 +66,7 @@ jobs:
         uses: docker/build-push-action@v4
         with:
           context: Backend
-          # Dockerfile is at repo root; when context is Backend the Dockerfile path must be ../Dockerfile
-          file: ../Dockerfile
+          file: Backend/Dockerfile
           push: true
           platforms: linux/amd64,linux/arm64
           tags: |
