@@ -552,6 +552,11 @@ async function checkFileAccess(secureFile, user) {
         return true;
     }
 
+    // Admins have access to all files for administrative purposes
+    if (user.role === "Admin") {
+        return true;
+    }
+
     // Public files are accessible to all authenticated users
     if (secureFile.accessLevel === "public") {
         return true;
@@ -609,8 +614,8 @@ async function checkFileAccess(secureFile, user) {
             return false;
 
         case "admin":
-            // Only admins can access (implement admin role check if needed)
-            return false;
+            // Only admins can access admin-level files
+            return user.role === "Admin";
 
         default:
             return false;
