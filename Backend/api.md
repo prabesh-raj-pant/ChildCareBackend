@@ -126,6 +126,19 @@ Base URL: `http://localhost:8000`
         - [GET `/admin/files`](#get-adminfiles)
       - [Admin Delete File](#admin-delete-file)
         - [DELETE `/admin/files/:id`](#delete-adminfilesid)
+    - [Admin Certification Verification](#admin-certification-verification)
+      - [Admin Get Certification Stats](#admin-get-certification-stats)
+        - [GET `/admin/certifications/stats`](#get-admincertificationsstats)
+      - [Admin Get All Certifications](#admin-get-all-certifications)
+        - [GET `/admin/certifications`](#get-admincertifications)
+      - [Admin Get Certification by ID](#admin-get-certification-by-id)
+        - [GET `/admin/certifications/:id`](#get-admincertificationsid)
+      - [Admin Verify Certification](#admin-verify-certification)
+        - [PUT `/admin/certifications/:id/verify`](#put-admincertificationsidverify)
+      - [Admin Reject Certification](#admin-reject-certification)
+        - [PUT `/admin/certifications/:id/reject`](#put-admincertificationsidreject)
+      - [Admin Revoke Certification Badge](#admin-revoke-certification-badge)
+        - [PUT `/admin/certifications/:id/revoke`](#put-admincertificationsidrevoke)
   - [Error Responses](#error-responses)
     - [Standard Error Format](#standard-error-format)
     - [Common HTTP Status Codes](#common-http-status-codes)
@@ -3999,6 +4012,354 @@ Delete a file (soft or permanent).
 ```json
 {
   "message": "File deleted successfully"
+}
+```
+
+---
+
+### Admin Certification Verification
+
+Admins can verify, reject, or revoke verification badges for caregiver certifications. When a caregiver uploads a certificate, it starts with a `pending` status. Admins can then review and verify it, assigning a badge type (gold, silver, or standard).
+
+#### Certification Verification Status Flow
+
+```
+pending → verified (with badge)
+        → rejected
+verified → pending (badge revoked)
+```
+
+#### Badge Types
+
+| Badge Type | Description |
+|------------|-------------|
+| gold | Highest level certification - premium verified |
+| silver | Mid-level certification - advanced verified |
+| standard | Basic verified certification |
+
+---
+
+#### Admin Get Certification Stats
+
+##### GET `/admin/certifications/stats`
+
+Get statistics about certification verifications.
+
+**Success Response (200):**
+
+```json
+{
+  "message": "Certification statistics retrieved successfully",
+  "stats": {
+    "total": 150,
+    "pending": 25,
+    "verified": 100,
+    "rejected": 25,
+    "recentVerifications": 10,
+    "badgeBreakdown": [
+      { "badgeType": "gold", "count": 20 },
+      { "badgeType": "silver", "count": 35 },
+      { "badgeType": "standard", "count": 45 }
+    ]
+  }
+}
+```
+
+---
+
+#### Admin Get All Certifications
+
+##### GET `/admin/certifications`
+
+Get all certifications with optional filtering.
+
+**Query Parameters:**
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| status | string | No | Filter by status: `all`, `pending`, `verified`, `rejected` (default: `all`) |
+| caregiverId | UUID | No | Filter by caregiver profile ID |
+| page | integer | No | Page number (default: 1) |
+| limit | integer | No | Items per page (default: 20) |
+
+**Success Response (200):**
+
+```json
+{
+  "message": "Certifications retrieved successfully",
+  "count": 50,
+  "page": 1,
+  "totalPages": 3,
+  "certifications": [
+    {
+      "id": "uuid",
+      "caregiverId": "uuid",
+      "certificateName": "First Aid Certification",
+      "certificateUrl": "/secure/certifications/abc123.pdf",
+      "uploadedAt": "2026-01-15T10:00:00.000Z",
+      "isVerified": false,
+      "verificationStatus": "pending",
+      "verifiedAt": null,
+      "verifiedBy": null,
+      "verificationNotes": null,
+      "badgeType": null,
+      "caregiver": {
+        "id": "uuid",
+        "user": {
+          "id": "uuid",
+          "firstName": "Jane",
+          "lastName": "Doe",
+          "email": "jane@example.com",
+          "phoneNumber": "+1234567890"
+        }
+      }
+    }
+  ]
+}
+```
+
+---
+
+#### Admin Get Certification by ID
+
+##### GET `/admin/certifications/:id`
+
+Get a single certification with full details.
+
+**Path Parameters:**
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| id | UUID | Yes | Certification ID |
+
+**Success Response (200):**
+
+```json
+{
+  "message": "Certification retrieved successfully",
+  "certification": {
+    "id": "uuid",
+    "caregiverId": "uuid",
+    "certificateName": "CPR Certification",
+    "certificateUrl": "/secure/certifications/abc123.pdf",
+    "uploadedAt": "2026-01-15T10:00:00.000Z",
+    "isVerified": true,
+    "verificationStatus": "verified",
+    "verifiedAt": "2026-01-20T14:30:00.000Z",
+    "verifiedBy": "admin-uuid",
+    "verificationNotes": "Valid certification from accredited provider",
+    "badgeType": "gold",
+    "caregiver": {
+      "id": "uuid",
+      "user": {
+        "id": "uuid",
+        "firstName": "Jane",
+        "lastName": "Doe",
+        "email": "jane@example.com"
+      },
+      "professionalDetails": {
+        "centerName": "Happy Kids Daycare",
+        "role": "Senior Caregiver",
+        "experience": 5
+      }
+    }
+  },
+  "verifier": {
+    "id": "admin-uuid",
+    "firstName": "Admin",
+    "lastName": "User",
+    "email": "admin@example.com"
+  }
+}
+```
+
+**Error Response (404):**
+
+```json
+{
+  "error": "Certification not found"
+}
+```
+
+---
+
+#### Admin Verify Certification
+
+##### PUT `/admin/certifications/:id/verify`
+
+Verify a certification and assign a verification badge.
+
+**Path Parameters:**
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| id | UUID | Yes | Certification ID |
+
+**Request Body:**
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| badgeType | string | No | Badge type: `gold`, `silver`, `standard` (default: `standard`) |
+| notes | string | No | Optional verification notes |
+
+**Example Request:**
+
+```json
+{
+  "badgeType": "gold",
+  "notes": "Verified with issuing authority - valid until 2028"
+}
+```
+
+**Success Response (200):**
+
+```json
+{
+  "message": "Certification verified successfully",
+  "certification": {
+    "id": "uuid",
+    "caregiverId": "uuid",
+    "certificateName": "First Aid Certification",
+    "certificateUrl": "/secure/certifications/abc123.pdf",
+    "isVerified": true,
+    "verificationStatus": "verified",
+    "verifiedAt": "2026-02-06T10:30:00.000Z",
+    "verifiedBy": "admin-uuid",
+    "verificationNotes": "Verified with issuing authority - valid until 2028",
+    "badgeType": "gold"
+  }
+}
+```
+
+**Error Response (404):**
+
+```json
+{
+  "error": "Certification not found"
+}
+```
+
+---
+
+#### Admin Reject Certification
+
+##### PUT `/admin/certifications/:id/reject`
+
+Reject a certification. Notes are required to explain the rejection reason.
+
+**Path Parameters:**
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| id | UUID | Yes | Certification ID |
+
+**Request Body:**
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| notes | string | Yes | Reason for rejection (required) |
+
+**Example Request:**
+
+```json
+{
+  "notes": "Certificate appears to be expired. Please upload a current certification."
+}
+```
+
+**Success Response (200):**
+
+```json
+{
+  "message": "Certification rejected",
+  "certification": {
+    "id": "uuid",
+    "caregiverId": "uuid",
+    "isVerified": false,
+    "verificationStatus": "rejected",
+    "verifiedAt": "2026-02-06T10:30:00.000Z",
+    "verifiedBy": "admin-uuid",
+    "verificationNotes": "Certificate appears to be expired. Please upload a current certification.",
+    "badgeType": null
+  }
+}
+```
+
+**Error Response (400):**
+
+```json
+{
+  "error": "Rejection notes are required"
+}
+```
+
+**Error Response (404):**
+
+```json
+{
+  "error": "Certification not found"
+}
+```
+
+---
+
+#### Admin Revoke Certification Badge
+
+##### PUT `/admin/certifications/:id/revoke`
+
+Revoke a previously verified certification badge. The certification status will be reset to `pending`.
+
+**Path Parameters:**
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| id | UUID | Yes | Certification ID |
+
+**Request Body:**
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| notes | string | No | Optional reason for revoking the badge |
+
+**Example Request:**
+
+```json
+{
+  "notes": "Certification has expired and needs to be renewed"
+}
+```
+
+**Success Response (200):**
+
+```json
+{
+  "message": "Certification badge revoked successfully",
+  "certification": {
+    "id": "uuid",
+    "caregiverId": "uuid",
+    "isVerified": false,
+    "verificationStatus": "pending",
+    "verifiedAt": null,
+    "verifiedBy": null,
+    "verificationNotes": "Certification has expired and needs to be renewed",
+    "badgeType": null
+  }
+}
+```
+
+**Error Response (400):**
+
+```json
+{
+  "error": "Certification is not currently verified"
+}
+```
+
+**Error Response (404):**
+
+```json
+{
+  "error": "Certification not found"
 }
 ```
 

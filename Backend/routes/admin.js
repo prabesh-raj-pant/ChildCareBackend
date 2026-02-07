@@ -14,6 +14,13 @@ import {
     // Caregiver Management
     getAllCaregivers,
     updateCaregiverProfessionalDetails,
+    // Certificate Verification Management
+    getAllCertifications,
+    getCertificationById,
+    verifyCertification,
+    rejectCertification,
+    revokeCertificationBadge,
+    getCertificationStats,
     // Children Management
     getAllChildren,
     getChildById,
@@ -91,6 +98,19 @@ const updateChildSchema = Joi.object({
     allergies: Joi.string().optional().allow("", null),
     medicalConditions: Joi.string().optional().allow("", null),
     specialCareInstructions: Joi.string().optional().allow("", null)
+});
+
+const verifyCertificationSchema = Joi.object({
+    badgeType: Joi.string().valid("gold", "silver", "standard").optional().default("standard"),
+    notes: Joi.string().max(1000).optional().allow("", null)
+});
+
+const rejectCertificationSchema = Joi.object({
+    notes: Joi.string().min(1).max(1000).required()
+});
+
+const revokeCertificationSchema = Joi.object({
+    notes: Joi.string().max(1000).optional().allow("", null)
 });
 
 // ==================== Dashboard ====================
@@ -601,5 +621,189 @@ router.get("/files", getAllFiles);
  *         description: File deleted
  */
 router.delete("/files/:id", deleteFile);
+
+// ==================== Certification Verification Routes ====================
+
+/**
+ * @swagger
+ * /admin/certifications/stats:
+ *   get:
+ *     summary: Get certification verification statistics
+ *     tags: [Admin - Certifications]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Certification statistics
+ */
+router.get("/certifications/stats", getCertificationStats);
+
+/**
+ * @swagger
+ * /admin/certifications:
+ *   get:
+ *     summary: Get all certifications with optional filtering
+ *     tags: [Admin - Certifications]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: status
+ *         schema:
+ *           type: string
+ *           enum: [all, pending, verified, rejected]
+ *         description: Filter by verification status
+ *       - in: query
+ *         name: caregiverId
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *         description: Filter by caregiver profile ID
+ *       - in: query
+ *         name: page
+ *         schema:
+ *           type: integer
+ *       - in: query
+ *         name: limit
+ *         schema:
+ *           type: integer
+ *     responses:
+ *       200:
+ *         description: List of certifications
+ */
+router.get("/certifications", getAllCertifications);
+
+/**
+ * @swagger
+ * /admin/certifications/{id}:
+ *   get:
+ *     summary: Get certification by ID with caregiver details
+ *     tags: [Admin - Certifications]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *     responses:
+ *       200:
+ *         description: Certification details
+ *       404:
+ *         description: Certification not found
+ */
+router.get("/certifications/:id", getCertificationById);
+
+/**
+ * @swagger
+ * /admin/certifications/{id}/verify:
+ *   put:
+ *     summary: Verify a caregiver certification and assign badge
+ *     tags: [Admin - Certifications]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *     requestBody:
+ *       required: false
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               badgeType:
+ *                 type: string
+ *                 enum: [gold, silver, standard]
+ *                 default: standard
+ *                 description: Type of verification badge to assign
+ *               notes:
+ *                 type: string
+ *                 description: Optional notes about the verification
+ *     responses:
+ *       200:
+ *         description: Certification verified successfully
+ *       404:
+ *         description: Certification not found
+ */
+router.put("/certifications/:id/verify", validate(verifyCertificationSchema), verifyCertification);
+
+/**
+ * @swagger
+ * /admin/certifications/{id}/reject:
+ *   put:
+ *     summary: Reject a caregiver certification
+ *     tags: [Admin - Certifications]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - notes
+ *             properties:
+ *               notes:
+ *                 type: string
+ *                 description: Reason for rejection (required)
+ *     responses:
+ *       200:
+ *         description: Certification rejected
+ *       400:
+ *         description: Rejection notes required
+ *       404:
+ *         description: Certification not found
+ */
+router.put("/certifications/:id/reject", validate(rejectCertificationSchema), rejectCertification);
+
+/**
+ * @swagger
+ * /admin/certifications/{id}/revoke:
+ *   put:
+ *     summary: Revoke verification badge from a certification
+ *     tags: [Admin - Certifications]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *     requestBody:
+ *       required: false
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               notes:
+ *                 type: string
+ *                 description: Optional reason for revoking the badge
+ *     responses:
+ *       200:
+ *         description: Badge revoked successfully
+ *       400:
+ *         description: Certification is not currently verified
+ *       404:
+ *         description: Certification not found
+ */
+router.put("/certifications/:id/revoke", validate(revokeCertificationSchema), revokeCertificationBadge);
 
 export default router;

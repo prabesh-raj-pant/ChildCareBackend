@@ -17,6 +17,11 @@ const CaregiverCertification = sequelize.define("CaregiverCertification", {
         },
         onDelete: "CASCADE"
     },
+    certificateName: {
+        type: DataTypes.STRING,
+        allowNull: true,
+        comment: "Name or title of the certification"
+    },
     certificateUrl: {
         type: DataTypes.STRING,
         allowNull: false
@@ -24,6 +29,37 @@ const CaregiverCertification = sequelize.define("CaregiverCertification", {
     uploadedAt: {
         type: DataTypes.DATE,
         defaultValue: DataTypes.NOW
+    },
+    // Verification Badge Fields
+    isVerified: {
+        type: DataTypes.BOOLEAN,
+        defaultValue: false,
+        comment: "Whether the certificate has been verified by admin"
+    },
+    verificationStatus: {
+        type: DataTypes.ENUM("pending", "verified", "rejected"),
+        defaultValue: "pending",
+        comment: "Current verification status of the certificate"
+    },
+    verifiedAt: {
+        type: DataTypes.DATE,
+        allowNull: true,
+        comment: "Timestamp when the certificate was verified"
+    },
+    verifiedBy: {
+        type: DataTypes.UUID,
+        allowNull: true,
+        comment: "Admin user ID who verified the certificate"
+    },
+    verificationNotes: {
+        type: DataTypes.TEXT,
+        allowNull: true,
+        comment: "Notes from admin regarding verification decision"
+    },
+    badgeType: {
+        type: DataTypes.STRING,
+        allowNull: true,
+        comment: "Type of verification badge (e.g., gold, silver, standard)"
     }
 }, {
     tableName: "caregiver_certifications",

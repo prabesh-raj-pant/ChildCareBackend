@@ -376,6 +376,9 @@ export async function getAllCaregivers(req, res) {
     try {
         const { search, page = 1, limit = 20 } = req.query;
 
+        const offset = (parseInt(page) - 1) * parseInt(limit);
+
+        // Build the user where clause
         const userWhere = { role: "Caregiver" };
         if (search) {
             userWhere[Op.or] = [
@@ -385,20 +388,32 @@ export async function getAllCaregivers(req, res) {
             ];
         }
 
-        const offset = (parseInt(page) - 1) * parseInt(limit);
-
-        const { count, rows: caregivers } = await CaregiverProfile.findAndCountAll({
+        // First get the count with a simpler query
+        const count = await CaregiverProfile.count({
             include: [{
                 model: User,
                 as: "user",
                 where: userWhere,
-                attributes: { exclude: ["password"] }
+                required: true
+            }]
+        });
+
+        // Then get the paginated results
+        const caregivers = await CaregiverProfile.findAll({
+            include: [{
+                model: User,
+                as: "user",
+                where: userWhere,
+                attributes: { exclude: ["password"] },
+                required: true
             }, {
                 model: CaregiverProfessionalDetails,
-                as: "professionalDetails"
+                as: "professionalDetails",
+                required: false
             }, {
                 model: CaregiverCertification,
-                as: "certifications"
+                as: "certifications",
+                required: false
             }, {
                 model: ChildCaregiverAssignment,
                 as: "childAssignments",
@@ -406,7 +421,7 @@ export async function getAllCaregivers(req, res) {
                 required: false,
                 include: [{ model: Child, as: "child", attributes: ["id", "fullName"] }]
             }],
-            order: [[{ model: User, as: "user" }, "createdAt", "DESC"]],
+            order: [["createdAt", "DESC"]],
             limit: parseInt(limit),
             offset
         });
@@ -916,3 +931,313 @@ export async function getDashboardStats(req, res) {
 
 // Need to import sequelize for dashboard stats
 import sequelize from "../connection.js";
+
+// ==================== CERTIFICATE VERIFICATION MANAGEMENT ====================
+
+/**
+ * Get all certificates pending verification
+ * @route GET /admin/certifications
+ * @access Private (Admin only)
+ */
+export async function getAllCertifications(req, res) {
+    try {
+        const { status = "all", caregiverId, page = 1, limit = 20 } = req.query;
+
+        const where = {};
+        if (status !== "all") {
+            where.verificationStatus = status;
+        }
+        if (caregiverId) {
+            where.caregiverId = caregiverId;
+        }
+
+        const offset = (parseInt(page) - 1) * parseInt(limit);
+
+        const { count, rows: certifications } = await CaregiverCertification.findAndCountAll({
+            where,
+            include: [{
+                model: CaregiverProfile,
+                as: "caregiver",
+                include: [{
+                    model: User,
+                    as: "user",
+                    attributes: ["id", "firstName", "lastName", "email", "phoneNumber"]
+                }]
+            }],
+            order: [["uploadedAt", "DESC"]],
+            limit: parseInt(limit),
+            offset
+        });
+
+        return res.json({
+            message: "Certifications retrieved successfully",
+            count,
+            page: parseInt(page),
+            totalPages: Math.ceil(count / parseInt(limit)),
+            certifications
+        });
+    } catch (err) {
+        logger.error({ msg: "Admin get all certifications error", error: err?.message, stack: err?.stack });
+        const resp = { error: "Server error" };
+        if (process.env.NODE_ENV !== "production") resp.details = err?.message;
+        return res.status(500).json(resp);
+    }
+}
+
+/**
+ * Get a single certification by ID
+ * @route GET /admin/certifications/:id
+ * @access Private (Admin only)
+ */
+export async function getCertificationById(req, res) {
+    try {
+        const { id } = req.params;
+
+        const certification = await CaregiverCertification.findByPk(id, {
+            include: [{
+                model: CaregiverProfile,
+                as: "caregiver",
+                include: [{
+                    model: User,
+                    as: "user",
+                    attributes: { exclude: ["password"] }
+                }, {
+                    model: CaregiverProfessionalDetails,
+                    as: "professionalDetails"
+                }]
+            }]
+        });
+
+        if (!certification) {
+            return res.status(404).json({ error: "Certification not found" });
+        }
+
+        // Get verifier info if verified
+        let verifier = null;
+        if (certification.verifiedBy) {
+            verifier = await User.findByPk(certification.verifiedBy, {
+                attributes: ["id", "firstName", "lastName", "email"]
+            });
+        }
+
+        return res.json({
+            message: "Certification retrieved successfully",
+            certification,
+            verifier
+        });
+    } catch (err) {
+        logger.error({ msg: "Admin get certification by ID error", error: err?.message, stack: err?.stack });
+        const resp = { error: "Server error" };
+        if (process.env.NODE_ENV !== "production") resp.details = err?.message;
+        return res.status(500).json(resp);
+    }
+}
+
+/**
+ * Verify a caregiver certification (approve with badge)
+ * @route PUT /admin/certifications/:id/verify
+ * @access Private (Admin only)
+ */
+export async function verifyCertification(req, res) {
+    try {
+        const { id } = req.params;
+        const { badgeType = "standard", notes } = req.body;
+
+        const certification = await CaregiverCertification.findByPk(id, {
+            include: [{
+                model: CaregiverProfile,
+                as: "caregiver",
+                include: [{ model: User, as: "user", attributes: ["id", "firstName", "lastName", "email"] }]
+            }]
+        });
+
+        if (!certification) {
+            return res.status(404).json({ error: "Certification not found" });
+        }
+
+        // Update verification status
+        certification.isVerified = true;
+        certification.verificationStatus = "verified";
+        certification.verifiedAt = new Date();
+        certification.verifiedBy = req.user.id;
+        certification.verificationNotes = notes || null;
+        certification.badgeType = badgeType;
+
+        await certification.save();
+
+        logger.info({
+            msg: "Admin verified certification",
+            certificationId: id,
+            caregiverId: certification.caregiverId,
+            badgeType,
+            verifiedBy: req.user.id
+        });
+
+        return res.json({
+            message: "Certification verified successfully",
+            certification
+        });
+    } catch (err) {
+        logger.error({ msg: "Admin verify certification error", error: err?.message, stack: err?.stack });
+        const resp = { error: "Server error" };
+        if (process.env.NODE_ENV !== "production") resp.details = err?.message;
+        return res.status(500).json(resp);
+    }
+}
+
+/**
+ * Reject a caregiver certification
+ * @route PUT /admin/certifications/:id/reject
+ * @access Private (Admin only)
+ */
+export async function rejectCertification(req, res) {
+    try {
+        const { id } = req.params;
+        const { notes } = req.body;
+
+        if (!notes) {
+            return res.status(400).json({ error: "Rejection notes are required" });
+        }
+
+        const certification = await CaregiverCertification.findByPk(id, {
+            include: [{
+                model: CaregiverProfile,
+                as: "caregiver",
+                include: [{ model: User, as: "user", attributes: ["id", "firstName", "lastName", "email"] }]
+            }]
+        });
+
+        if (!certification) {
+            return res.status(404).json({ error: "Certification not found" });
+        }
+
+        // Update verification status
+        certification.isVerified = false;
+        certification.verificationStatus = "rejected";
+        certification.verifiedAt = new Date();
+        certification.verifiedBy = req.user.id;
+        certification.verificationNotes = notes;
+        certification.badgeType = null;
+
+        await certification.save();
+
+        logger.info({
+            msg: "Admin rejected certification",
+            certificationId: id,
+            caregiverId: certification.caregiverId,
+            rejectedBy: req.user.id
+        });
+
+        return res.json({
+            message: "Certification rejected",
+            certification
+        });
+    } catch (err) {
+        logger.error({ msg: "Admin reject certification error", error: err?.message, stack: err?.stack });
+        const resp = { error: "Server error" };
+        if (process.env.NODE_ENV !== "production") resp.details = err?.message;
+        return res.status(500).json(resp);
+    }
+}
+
+/**
+ * Revoke verification badge from a certification
+ * @route PUT /admin/certifications/:id/revoke
+ * @access Private (Admin only)
+ */
+export async function revokeCertificationBadge(req, res) {
+    try {
+        const { id } = req.params;
+        const { notes } = req.body;
+
+        const certification = await CaregiverCertification.findByPk(id);
+
+        if (!certification) {
+            return res.status(404).json({ error: "Certification not found" });
+        }
+
+        if (!certification.isVerified) {
+            return res.status(400).json({ error: "Certification is not currently verified" });
+        }
+
+        // Revoke verification
+        certification.isVerified = false;
+        certification.verificationStatus = "pending";
+        certification.verifiedAt = null;
+        certification.verifiedBy = null;
+        certification.verificationNotes = notes || "Badge revoked by admin";
+        certification.badgeType = null;
+
+        await certification.save();
+
+        logger.info({
+            msg: "Admin revoked certification badge",
+            certificationId: id,
+            caregiverId: certification.caregiverId,
+            revokedBy: req.user.id
+        });
+
+        return res.json({
+            message: "Certification badge revoked successfully",
+            certification
+        });
+    } catch (err) {
+        logger.error({ msg: "Admin revoke certification error", error: err?.message, stack: err?.stack });
+        const resp = { error: "Server error" };
+        if (process.env.NODE_ENV !== "production") resp.details = err?.message;
+        return res.status(500).json(resp);
+    }
+}
+
+/**
+ * Get certification verification statistics
+ * @route GET /admin/certifications/stats
+ * @access Private (Admin only)
+ */
+export async function getCertificationStats(req, res) {
+    try {
+        const [total, pending, verified, rejected] = await Promise.all([
+            CaregiverCertification.count(),
+            CaregiverCertification.count({ where: { verificationStatus: "pending" } }),
+            CaregiverCertification.count({ where: { verificationStatus: "verified" } }),
+            CaregiverCertification.count({ where: { verificationStatus: "rejected" } })
+        ]);
+
+        // Badge type breakdown
+        const badgeBreakdown = await CaregiverCertification.findAll({
+            attributes: [
+                "badgeType",
+                [sequelize.fn("COUNT", sequelize.col("id")), "count"]
+            ],
+            where: { isVerified: true },
+            group: ["badgeType"]
+        });
+
+        // Recent verifications (last 7 days)
+        const recentVerifications = await CaregiverCertification.count({
+            where: {
+                verifiedAt: {
+                    [Op.gte]: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000)
+                },
+                verificationStatus: "verified"
+            }
+        });
+
+        return res.json({
+            message: "Certification statistics retrieved successfully",
+            stats: {
+                total,
+                pending,
+                verified,
+                rejected,
+                recentVerifications,
+                badgeBreakdown
+            }
+        });
+    } catch (err) {
+        logger.error({ msg: "Admin get certification stats error", error: err?.message, stack: err?.stack });
+        const resp = { error: "Server error" };
+        if (process.env.NODE_ENV !== "production") resp.details = err?.message;
+        return res.status(500).json(resp);
+    }
+}
