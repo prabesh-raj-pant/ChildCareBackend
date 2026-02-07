@@ -10,6 +10,7 @@ import ActivityLog from "../models/activityLog.js";
 import SecureFile from "../models/secureFile.js";
 import ChildCaregiverAssignment from "../models/childCaregiverAssignment.js";
 import { Op } from "sequelize";
+import sequelize from "../connection.js";
 import bcrypt from "bcrypt";
 
 /**
@@ -928,9 +929,6 @@ export async function getDashboardStats(req, res) {
         return res.status(500).json(resp);
     }
 }
-
-// Need to import sequelize for dashboard stats
-import sequelize from "../connection.js";
 
 // ==================== CERTIFICATE VERIFICATION MANAGEMENT ====================
 
