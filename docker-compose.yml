@@ -24,6 +24,9 @@ services:
       - "8000:8000"
     depends_on:
       - db
+    volumes:
+      - uploads-data:/app/Backend/secure_uploads
 
 volumes:
   db-data:
+  uploads-data:
