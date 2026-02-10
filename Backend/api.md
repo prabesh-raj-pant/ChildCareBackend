@@ -4,7 +4,7 @@ Base URL: `http://localhost:8000`
 
 ---
 
-## Table of Contents
+## Table of Contents 
 
 - [ChildCare Backend API Documentation](#childcare-backend-api-documentation)
   - [Table of Contents](#table-of-contents)
@@ -127,6 +127,8 @@ Base URL: `http://localhost:8000`
       - [Admin Delete File](#admin-delete-file)
         - [DELETE `/admin/files/:id`](#delete-adminfilesid)
     - [Admin Certification Verification](#admin-certification-verification)
+      - [Certification Verification Status Flow](#certification-verification-status-flow)
+      - [Badge Types](#badge-types)
       - [Admin Get Certification Stats](#admin-get-certification-stats)
         - [GET `/admin/certifications/stats`](#get-admincertificationsstats)
       - [Admin Get All Certifications](#admin-get-all-certifications)
@@ -150,7 +152,18 @@ Base URL: `http://localhost:8000`
     - [Socket.IO Real-Time Events](#socketio-real-time-events)
       - [Connection](#connection)
       - [Client → Server Events](#client--server-events)
+        - [`join_conversation`](#join_conversation)
+        - [`send_message`](#send_message)
+        - [`typing_start`](#typing_start)
+        - [`typing_stop`](#typing_stop)
+        - [`mark_read`](#mark_read)
       - [Server → Client Events](#server--client-events)
+        - [`new_message`](#new_message)
+        - [`notification`](#notification)
+        - [`typing_start` / `typing_stop`](#typing_start--typing_stop)
+        - [`message_read`](#message_read)
+        - [`conversation_read`](#conversation_read)
+        - [`error_message`](#error_message)
     - [Messaging Database Schema](#messaging-database-schema)
       - [conversations Table](#conversations-table)
       - [messages Table](#messages-table)

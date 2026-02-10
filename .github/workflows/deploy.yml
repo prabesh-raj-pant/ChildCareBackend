@@ -1,0 +1,24 @@
+name: Deploy to Digital Ocean
+
+on:
+  push:
+    branches:
+      - main  # Change to your branch name (main or master)
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Deploy to Digital Ocean Droplet
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.DO_HOST }}
+          username: ${{ secrets.DO_USERNAME }}
+          key: ${{ secrets.DO_SSH_KEY }}
+          script: |
+            cd /path/to/your/app  # Change to your app directory on server
+            git pull origin main
+            cd Backend
+            npm install --production
+            pm2 restart all  # or: docker-compose up -d --build
