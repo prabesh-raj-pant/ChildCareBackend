@@ -26,9 +26,12 @@ const sequelize = new Sequelize(
 
 export async function connectPostgres() {
   await sequelize.authenticate();
-  // Sync models: use { alter: true } only when schema changes, { force: false } for production
-  // Set to false for normal operation to avoid verbose output
-  await sequelize.sync({ alter: false });
+  // Auto-sync database schema on every deployment
+  // alter: true will add new columns/tables without dropping existing data
+  // Set DB_SYNC_ALTER=false to disable auto-sync if needed
+  const shouldAlter = process.env.DB_SYNC_ALTER !== "false"; // Default: true
+  await sequelize.sync({ alter: shouldAlter });
+  console.log(`Database synced (alter: ${shouldAlter})`);
   return sequelize;
 }
 
