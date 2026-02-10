@@ -2,6 +2,7 @@ import "express-async-error";
 import dotenv from "dotenv";
 dotenv.config();
 
+import http from "http";
 import express from "express";
 import helmet from "helmet";
 import compression from "compression";
@@ -18,9 +19,11 @@ import activityLogRoutes from "./routes/activityLogs.js";
 import childrenRoutes from "./routes/children.js";
 import childCaregiverAssignmentRoutes from "./routes/childCaregiverAssignments.js";
 import adminRoutes from "./routes/admin.js";
+import messageRoutes from "./routes/messages.js";
 import staticRouter from "./routes/staticRouter.js";
 import swaggerUi from "swagger-ui-express";
 import swaggerSpec from "./docs/swagger.js";
+import { initSocket } from "./socket.js";
 
 // Import all models to ensure associations are set up
 import "./models/index.js";
@@ -90,6 +93,7 @@ app.use("/activity-logs", activityLogRoutes);
 app.use("/children", childrenRoutes);
 app.use("/assignments", childCaregiverAssignmentRoutes);
 app.use("/admin", adminRoutes);
+app.use("/messages", messageRoutes);
 app.use("/", staticRouter);
 
 
@@ -102,7 +106,11 @@ if (process.env.ENABLE_SWAGGER === "true") {
 app.use(notFoundHandler);
 app.use(errorHandler);
 
+// create HTTP server & attach Socket.IO
+const server = http.createServer(app);
+initSocket(server);
+
 // start server
-app.listen(PORT, () => {
+server.listen(PORT, () => {
   logger.info(`Server listening on http://localhost:${PORT}`);
 });

@@ -13,6 +13,8 @@ import SecureFile from "./secureFile.js";
 import BiometricToken from "./biometricToken.js";
 import ChildCaregiverAssignment from "./childCaregiverAssignment.js";
 import ActivityLog from "./activityLog.js";
+import Conversation from "./conversation.js";
+import Message from "./message.js";
 
 export {
     User,
@@ -26,7 +28,9 @@ export {
     SecureFile,
     BiometricToken,
     ChildCaregiverAssignment,
-    ActivityLog
+    ActivityLog,
+    Conversation,
+    Message
 };
 
 export default {
@@ -41,5 +45,7 @@ export default {
     SecureFile,
     BiometricToken,
     ChildCaregiverAssignment,
-    ActivityLog
+    ActivityLog,
+    Conversation,
+    Message
 };

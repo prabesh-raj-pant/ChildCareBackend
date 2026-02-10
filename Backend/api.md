@@ -139,6 +139,21 @@ Base URL: `http://localhost:8000`
         - [PUT `/admin/certifications/:id/reject`](#put-admincertificationsidreject)
       - [Admin Revoke Certification Badge](#admin-revoke-certification-badge)
         - [PUT `/admin/certifications/:id/revoke`](#put-admincertificationsidrevoke)
+  - [Live Messaging](#live-messaging)
+    - [REST API Endpoints](#rest-api-endpoints)
+      - [GET `/messages/conversations`](#get-messagesconversations)
+      - [POST `/messages/conversations`](#post-messagesconversations)
+      - [GET `/messages/conversations/:conversationId`](#get-messagesconversationsconversationid)
+      - [POST `/messages/conversations/:conversationId`](#post-messagesconversationsconversationid)
+      - [PUT `/messages/:messageId/read`](#put-messagesmessageidread)
+      - [PUT `/messages/conversations/:conversationId/read`](#put-messagesconversationsconversationidread)
+    - [Socket.IO Real-Time Events](#socketio-real-time-events)
+      - [Connection](#connection)
+      - [Client → Server Events](#client--server-events)
+      - [Server → Client Events](#server--client-events)
+    - [Messaging Database Schema](#messaging-database-schema)
+      - [conversations Table](#conversations-table)
+      - [messages Table](#messages-table)
   - [Error Responses](#error-responses)
     - [Standard Error Format](#standard-error-format)
     - [Common HTTP Status Codes](#common-http-status-codes)
@@ -4362,6 +4377,568 @@ Revoke a previously verified certification badge. The certification status will 
   "error": "Certification not found"
 }
 ```
+
+---
+
+## Live Messaging
+
+Real-time messaging between caregivers and parents of the children they are assigned to. A conversation is scoped to a single child-caregiver assignment — one conversation per assignment.
+
+All REST endpoints require authentication via Bearer token. Socket.IO connections authenticate via a token passed in the `auth` handshake.
+
+### REST API Endpoints
+
+#### GET `/messages/conversations`
+
+List all conversations for the logged-in user (parent or caregiver).
+
+**Headers:**
+
+```
+Authorization: Bearer <access_token>
+```
+
+**Success Response (200):**
+
+```json
+{
+  "conversations": [
+    {
+      "id": "uuid",
+      "assignmentId": "uuid",
+      "parentUserId": "uuid",
+      "caregiverUserId": "uuid",
+      "isActive": true,
+      "lastMessageAt": "2026-02-10T12:00:00.000Z",
+      "assignment": {
+        "id": "uuid",
+        "child": {
+          "id": "uuid",
+          "fullName": "Jane Doe",
+          "photoUrl": "uuid-or-null"
+        }
+      },
+      "parentUser": {
+        "id": "uuid",
+        "firstName": "John",
+        "lastName": "Doe",
+        "profilePhotoUrl": "uuid-or-null"
+      },
+      "caregiverUser": {
+        "id": "uuid",
+        "firstName": "Alice",
+        "lastName": "Smith",
+        "profilePhotoUrl": "uuid-or-null"
+      }
+    }
+  ]
+}
+```
+
+**Error Responses:**
+
+| Status | Description |
+|--------|-------------|
+| 401 | Unauthorized |
+| 500 | Server error |
+
+---
+
+#### POST `/messages/conversations`
+
+Create (or return existing) conversation for a given child-caregiver assignment. Either the parent or the assigned caregiver can create the conversation.
+
+**Headers:**
+
+```
+Authorization: Bearer <access_token>
+```
+
+**Request Body:**
+
+```json
+{
+  "assignmentId": "uuid"
+}
+```
+
+**Success Response (201 Created / 200 Existing):**
+
+```json
+{
+  "conversation": {
+    "id": "uuid",
+    "assignmentId": "uuid",
+    "parentUserId": "uuid",
+    "caregiverUserId": "uuid",
+    "isActive": true,
+    "lastMessageAt": null,
+    "assignment": {
+      "id": "uuid",
+      "child": {
+        "id": "uuid",
+        "fullName": "Jane Doe",
+        "photoUrl": "uuid-or-null"
+      }
+    },
+    "parentUser": {
+      "id": "uuid",
+      "firstName": "John",
+      "lastName": "Doe",
+      "profilePhotoUrl": "uuid-or-null"
+    },
+    "caregiverUser": {
+      "id": "uuid",
+      "firstName": "Alice",
+      "lastName": "Smith",
+      "profilePhotoUrl": "uuid-or-null"
+    }
+  }
+}
+```
+
+**Error Responses:**
+
+| Status | Description |
+|--------|-------------|
+| 400 | `assignmentId` is required |
+| 403 | You are not a participant of this assignment |
+| 404 | Active assignment not found |
+| 401 | Unauthorized |
+| 500 | Server error |
+
+---
+
+#### GET `/messages/conversations/:conversationId`
+
+Fetch paginated messages for a conversation. Messages are returned in reverse chronological order (newest first).
+
+**Headers:**
+
+```
+Authorization: Bearer <access_token>
+```
+
+**Query Parameters:**
+
+| Parameter | Type | Default | Description |
+|-----------|------|---------|-------------|
+| page | integer | 1 | Page number |
+| limit | integer | 50 | Messages per page (max 100) |
+
+**Success Response (200):**
+
+```json
+{
+  "messages": [
+    {
+      "id": "uuid",
+      "conversationId": "uuid",
+      "senderUserId": "uuid",
+      "content": "Hello! How is Jane doing today?",
+      "messageType": "text",
+      "isRead": false,
+      "readAt": null,
+      "createdAt": "2026-02-10T12:30:00.000Z",
+      "updatedAt": "2026-02-10T12:30:00.000Z",
+      "sender": {
+        "id": "uuid",
+        "firstName": "John",
+        "lastName": "Doe",
+        "profilePhotoUrl": "uuid-or-null"
+      }
+    }
+  ],
+  "pagination": {
+    "total": 42,
+    "page": 1,
+    "limit": 50,
+    "totalPages": 1
+  }
+}
+```
+
+**Error Responses:**
+
+| Status | Description |
+|--------|-------------|
+| 401 | Unauthorized |
+| 404 | Conversation not found |
+| 500 | Server error |
+
+---
+
+#### POST `/messages/conversations/:conversationId`
+
+Send a message in a conversation (REST fallback — prefer Socket.IO `send_message` event for real-time delivery).
+
+**Headers:**
+
+```
+Authorization: Bearer <access_token>
+```
+
+**Request Body:**
+
+```json
+{
+  "content": "Hello! How is Jane doing today?",
+  "messageType": "text"
+}
+```
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| content | string | Yes | Message text (cannot be empty) |
+| messageType | string | No | `"text"` (default), `"image"`, or `"file"` |
+
+**Success Response (201):**
+
+```json
+{
+  "message": {
+    "id": "uuid",
+    "conversationId": "uuid",
+    "senderUserId": "uuid",
+    "content": "Hello! How is Jane doing today?",
+    "messageType": "text",
+    "isRead": false,
+    "readAt": null,
+    "createdAt": "2026-02-10T12:30:00.000Z",
+    "sender": {
+      "id": "uuid",
+      "firstName": "John",
+      "lastName": "Doe",
+      "profilePhotoUrl": "uuid-or-null"
+    }
+  }
+}
+```
+
+> **Note:** This endpoint also emits a `new_message` Socket.IO event to all participants in the conversation room.
+
+**Error Responses:**
+
+| Status | Description |
+|--------|-------------|
+| 400 | Message content is required |
+| 401 | Unauthorized |
+| 404 | Conversation not found |
+| 500 | Server error |
+
+---
+
+#### PUT `/messages/:messageId/read`
+
+Mark a single message as read. Only the receiver (non-sender) can mark a message as read.
+
+**Headers:**
+
+```
+Authorization: Bearer <access_token>
+```
+
+**Success Response (200):**
+
+```json
+{
+  "message": {
+    "id": "uuid",
+    "conversationId": "uuid",
+    "senderUserId": "uuid",
+    "content": "Hello!",
+    "messageType": "text",
+    "isRead": true,
+    "readAt": "2026-02-10T12:35:00.000Z"
+  }
+}
+```
+
+> **Note:** This endpoint also emits a `message_read` Socket.IO event to the conversation room.
+
+**Error Responses:**
+
+| Status | Description |
+|--------|-------------|
+| 400 | Cannot mark your own message as read |
+| 401 | Unauthorized |
+| 403 | Forbidden — not a participant |
+| 404 | Message not found |
+| 500 | Server error |
+
+---
+
+#### PUT `/messages/conversations/:conversationId/read`
+
+Mark all unread messages in a conversation as read (for the logged-in user). Only messages sent by the *other* participant are marked.
+
+**Headers:**
+
+```
+Authorization: Bearer <access_token>
+```
+
+**Success Response (200):**
+
+```json
+{
+  "updatedCount": 5
+}
+```
+
+> **Note:** This endpoint also emits a `conversation_read` Socket.IO event to the conversation room.
+
+**Error Responses:**
+
+| Status | Description |
+|--------|-------------|
+| 401 | Unauthorized |
+| 404 | Conversation not found |
+| 500 | Server error |
+
+---
+
+### Socket.IO Real-Time Events
+
+#### Connection
+
+Connect to the Socket.IO server with a JWT access token:
+
+```javascript
+import { io } from "socket.io-client";
+
+const socket = io("http://localhost:8000", {
+  auth: {
+    token: "<access_token>"
+  }
+});
+
+socket.on("connect", () => {
+  console.log("Connected to messaging");
+});
+
+socket.on("connect_error", (err) => {
+  console.error("Connection failed:", err.message);
+  // err.message will be "Authentication required" or "Invalid or expired token"
+});
+```
+
+On successful connection the server automatically joins the user into:
+- A personal room `user:<userId>` (for cross-conversation notifications)
+- All active conversation rooms `conversation:<conversationId>`
+
+---
+
+#### Client → Server Events
+
+##### `join_conversation`
+
+Manually join a specific conversation room (e.g. when opening a chat screen).
+
+```javascript
+socket.emit("join_conversation", "<conversationId>");
+```
+
+**Server acknowledges with:**
+
+```javascript
+socket.on("joined_conversation", ({ conversationId }) => {
+  console.log("Joined conversation:", conversationId);
+});
+```
+
+---
+
+##### `send_message`
+
+Send a message in real time.
+
+```javascript
+socket.emit("send_message", {
+  conversationId: "<conversationId>",
+  content: "Hello! How is Jane doing today?",
+  messageType: "text" // optional, defaults to "text"
+});
+```
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| conversationId | string (UUID) | Yes | Target conversation |
+| content | string | Yes | Message text |
+| messageType | string | No | `"text"` (default), `"image"`, or `"file"` |
+
+---
+
+##### `typing_start`
+
+Notify the other participant that you are typing.
+
+```javascript
+socket.emit("typing_start", { conversationId: "<conversationId>" });
+```
+
+---
+
+##### `typing_stop`
+
+Notify the other participant that you stopped typing.
+
+```javascript
+socket.emit("typing_stop", { conversationId: "<conversationId>" });
+```
+
+---
+
+##### `mark_read`
+
+Mark all unread messages in a conversation as read.
+
+```javascript
+socket.emit("mark_read", { conversationId: "<conversationId>" });
+```
+
+---
+
+#### Server → Client Events
+
+##### `new_message`
+
+Emitted to all participants in the conversation room when a new message is sent.
+
+```javascript
+socket.on("new_message", (message) => {
+  // message includes full sender info
+  console.log(`${message.sender.firstName}: ${message.content}`);
+});
+```
+
+**Payload:**
+
+```json
+{
+  "id": "uuid",
+  "conversationId": "uuid",
+  "senderUserId": "uuid",
+  "content": "Hello! How is Jane doing today?",
+  "messageType": "text",
+  "isRead": false,
+  "readAt": null,
+  "createdAt": "2026-02-10T12:30:00.000Z",
+  "sender": {
+    "id": "uuid",
+    "firstName": "John",
+    "lastName": "Doe",
+    "profilePhotoUrl": "uuid-or-null"
+  }
+}
+```
+
+---
+
+##### `notification`
+
+Lightweight push sent to the recipient's personal room (`user:<userId>`) for badge counts / push notifications.
+
+```javascript
+socket.on("notification", (data) => {
+  console.log(`New message from ${data.senderName}: ${data.preview}`);
+});
+```
+
+**Payload:**
+
+```json
+{
+  "type": "new_message",
+  "conversationId": "uuid",
+  "preview": "Hello! How is Jane doi...",
+  "senderName": "John Doe",
+  "createdAt": "2026-02-10T12:30:00.000Z"
+}
+```
+
+---
+
+##### `typing_start` / `typing_stop`
+
+Forwarded to the other participant in the conversation.
+
+```javascript
+socket.on("typing_start", ({ conversationId, userId }) => {
+  // show typing indicator
+});
+
+socket.on("typing_stop", ({ conversationId, userId }) => {
+  // hide typing indicator
+});
+```
+
+---
+
+##### `message_read`
+
+Emitted when a single message is marked as read.
+
+```javascript
+socket.on("message_read", ({ messageId, readAt }) => {
+  // update read receipt in UI
+});
+```
+
+---
+
+##### `conversation_read`
+
+Emitted when all unread messages in a conversation are marked as read.
+
+```javascript
+socket.on("conversation_read", ({ conversationId, readBy, count }) => {
+  // update all message read states in UI
+});
+```
+
+---
+
+##### `error_message`
+
+Emitted when a socket operation fails.
+
+```javascript
+socket.on("error_message", ({ error }) => {
+  console.error("Socket error:", error);
+});
+```
+
+---
+
+### Messaging Database Schema
+
+#### conversations Table
+
+| Column | Type | Description |
+|--------|------|-------------|
+| id | UUID | Primary key |
+| assignmentId | UUID | References `child_caregiver_assignments.id` (unique) |
+| parentUserId | UUID | References `users.id` — the parent |
+| caregiverUserId | UUID | References `users.id` — the caregiver |
+| isActive | BOOLEAN | Whether the conversation is active |
+| lastMessageAt | TIMESTAMP | Timestamp of the last message |
+| createdAt | TIMESTAMP | Auto-managed |
+| updatedAt | TIMESTAMP | Auto-managed |
+
+#### messages Table
+
+| Column | Type | Description |
+|--------|------|-------------|
+| id | UUID | Primary key |
+| conversationId | UUID | References `conversations.id` |
+| senderUserId | UUID | References `users.id` — who sent the message |
+| content | TEXT | Message body |
+| messageType | ENUM | `"text"`, `"image"`, or `"file"` |
+| isRead | BOOLEAN | Whether the message has been read |
+| readAt | TIMESTAMP | When the message was read |
+| createdAt | TIMESTAMP | Auto-managed |
+| updatedAt | TIMESTAMP | Auto-managed |
 
 ---
 
