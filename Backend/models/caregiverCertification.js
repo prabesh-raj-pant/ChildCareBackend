@@ -38,8 +38,8 @@ const CaregiverCertification = sequelize.define("CaregiverCertification", {
     },
     verificationStatus: {
         type: DataTypes.ENUM("pending", "verified", "rejected"),
-        defaultValue: "pending",
-        comment: "Current verification status of the certificate"
+        defaultValue: "pending"
+        // Note: comment removed due to Sequelize bug with ENUM + comment in ALTER
     },
     verifiedAt: {
         type: DataTypes.DATE,
