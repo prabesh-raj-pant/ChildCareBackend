@@ -16,9 +16,10 @@ jobs:
           host: ${{ secrets.DO_HOST }}
           username: ${{ secrets.DO_USERNAME }}
           key: ${{ secrets.DO_SSH_KEY }}
+          passphrase: ${{ secrets.DO_SSH_PASSPHRASE }}
           script: |
-            cd /path/to/your/app  # Change to your app directory on server
+            cd ~/ChildCareBackend
             git pull origin main
             cd Backend
             npm install --production
-            pm2 restart all  # or: docker-compose up -d --build
+            pm2 restart all
