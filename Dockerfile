@@ -2,11 +2,14 @@ FROM node:24-alpine
 
 WORKDIR /app
 
-# Install dependencies
-COPY package*.json ./
-RUN if [ -f package-lock.json ]; then npm ci --omit=dev; else npm install --production --no-optional; fi
+# Copy Backend package files and install
+COPY Backend/package*.json ./Backend/
+WORKDIR /app/Backend
+RUN npm install --production --ignore-scripts && \
+    npm install --os=linux --cpu=x64 --libc=musl sharp
 
-# Copy source
+# Copy full source
+WORKDIR /app
 COPY . .
 
 # Use non-root user
@@ -18,5 +21,6 @@ ENV PORT=8000
 
 EXPOSE 8000
 
+WORKDIR /app/Backend
 CMD ["node", "index.js"]
 
