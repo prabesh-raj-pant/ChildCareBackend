@@ -1,12 +1,16 @@
 import { Op } from "sequelize";
+import crypto from "crypto";
+import fs from "fs";
 import Conversation from "../models/conversation.js";
 import Message from "../models/message.js";
+import SecureFile from "../models/secureFile.js";
 import ChildCaregiverAssignment from "../models/childCaregiverAssignment.js";
 import Child from "../models/child.js";
 import ParentProfile from "../models/parentProfile.js";
 import CaregiverProfile from "../models/caregiverProfile.js";
 import User from "../models/user.js";
 import { getIO } from "../socket.js";
+import { deleteFile } from "../middlewares/upload.js";
 
 // ─── helpers ───────────────────────────────────────────────────────────────────
 
@@ -152,8 +156,17 @@ export async function getMessages(req, res) {
         offset
     });
 
+    // Attach mediaApiUrl for image/file messages
+    const enrichedMessages = messages.map(msg => {
+        const data = msg.toJSON();
+        if (data.mediaUrl) {
+            data.mediaApiUrl = `/files/${data.mediaUrl}`;
+        }
+        return data;
+    });
+
     return res.json({
-        messages,
+        messages: enrichedMessages,
         pagination: {
             total: count,
             page,
@@ -164,30 +177,84 @@ export async function getMessages(req, res) {
 }
 
 /**
+ * Calculate file hash for integrity verification
+ */
+function calculateFileHash(filePath) {
+    return new Promise((resolve, reject) => {
+        const hash = crypto.createHash("sha256");
+        const stream = fs.createReadStream(filePath);
+        stream.on("error", reject);
+        stream.on("data", chunk => hash.update(chunk));
+        stream.on("end", () => resolve(hash.digest("hex")));
+    });
+}
+
+/**
  * POST /messages/conversations/:conversationId
  * Send a message (REST fallback; the primary path is via Socket.IO).
  * Body: { content, messageType? }
+ * File: photo (multipart/form-data) – optional image attachment
  */
 export async function sendMessage(req, res) {
     const { conversationId } = req.params;
     const userId = req.user.id;
     const { content, messageType } = req.body;
+    const file = req.file; // multer-processed photo
 
-    if (!content || !content.trim()) {
-        return res.status(400).json({ error: "Message content is required" });
+    const hasPhoto = !!file;
+    const hasContent = content && content.trim();
+
+    if (!hasContent && !hasPhoto) {
+        return res.status(400).json({ error: "Message content or photo is required" });
     }
 
     const conversation = await getConversationForUser(conversationId, userId);
     if (!conversation) {
+        if (file) await deleteFile(file.path);
         return res.status(404).json({ error: "Conversation not found" });
     }
+
+    let mediaUrl = null;
+
+    // If a photo was uploaded, create a SecureFile record
+    if (hasPhoto) {
+        try {
+            const fileHash = await calculateFileHash(file.path);
+
+            const secureFile = await SecureFile.create({
+                originalName: file.originalname,
+                storedName: file.filename,
+                fileCategory: "messagePhotos",
+                mimeType: file.mimetype,
+                fileSize: file.size,
+                uploadedBy: userId,
+                entityType: "Message",
+                entityId: null, // will update after message creation
+                fileHash,
+                accessLevel: "parent" // accessible by both conversation participants
+            });
+
+            mediaUrl = secureFile.id;
+        } catch (err) {
+            await deleteFile(file.path);
+            return res.status(500).json({ error: "Failed to process uploaded photo" });
+        }
+    }
+
+    const resolvedType = hasPhoto ? "image" : (messageType || "text");
 
     const message = await Message.create({
         conversationId,
         senderUserId: userId,
-        content: content.trim(),
-        messageType: messageType || "text"
+        content: hasContent ? content.trim() : null,
+        messageType: resolvedType,
+        mediaUrl
     });
+
+    // Link the SecureFile back to the message
+    if (mediaUrl) {
+        await SecureFile.update({ entityId: message.id }, { where: { id: mediaUrl } });
+    }
 
     // update last activity
     await conversation.update({ lastMessageAt: new Date() });
@@ -199,12 +266,18 @@ export async function sendMessage(req, res) {
         ]
     });
 
+    // Attach the image API URL for convenience
+    const responseData = fullMessage.toJSON();
+    if (responseData.mediaUrl) {
+        responseData.mediaApiUrl = `/files/${responseData.mediaUrl}`;
+    }
+
     // emit via Socket.IO to both participants
     const io = getIO();
     const room = `conversation:${conversationId}`;
-    io.to(room).emit("new_message", fullMessage);
+    io.to(room).emit("new_message", responseData);
 
-    return res.status(201).json({ message: fullMessage });
+    return res.status(201).json({ message: responseData });
 }
 
 /**

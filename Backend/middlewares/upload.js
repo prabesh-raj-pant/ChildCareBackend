@@ -16,6 +16,7 @@ const UPLOAD_DIRS = {
     certifications: path.join(UPLOAD_BASE_DIR, "certifications"),
     profilePhotos: path.join(UPLOAD_BASE_DIR, "profile_photos"),
     childPhotos: path.join(UPLOAD_BASE_DIR, "child_photos"),
+    messagePhotos: path.join(UPLOAD_BASE_DIR, "message_photos"),
     general: path.join(UPLOAD_BASE_DIR, "general")
 };
 
@@ -128,6 +129,18 @@ export const uploadChildPhoto = multer({
         files: 1
     }
 }).single("childPhoto");
+
+/**
+ * Create upload middleware for message photos
+ */
+export const uploadMessagePhoto = multer({
+    storage: createStorage("messagePhotos"),
+    fileFilter: createFileFilter("images"),
+    limits: {
+        fileSize: MAX_FILE_SIZES.image,
+        files: 1
+    }
+}).single("photo");
 
 /**
  * Generic upload middleware factory

@@ -4548,12 +4548,33 @@ Authorization: Bearer <access_token>
       "id": "uuid",
       "conversationId": "uuid",
       "senderUserId": "uuid",
-      "content": "Hello! How is Jane doing today?",
-      "messageType": "text",
+      "content": "Check out this photo!",
+      "messageType": "image",
+      "mediaUrl": "secure-file-uuid",
+      "mediaApiUrl": "/files/secure-file-uuid",
       "isRead": false,
       "readAt": null,
       "createdAt": "2026-02-10T12:30:00.000Z",
       "updatedAt": "2026-02-10T12:30:00.000Z",
+      "sender": {
+        "id": "uuid",
+        "firstName": "John",
+        "lastName": "Doe",
+        "profilePhotoUrl": "uuid-or-null"
+      }
+    },
+    {
+      "id": "uuid",
+      "conversationId": "uuid",
+      "senderUserId": "uuid",
+      "content": "Hello! How is Jane doing today?",
+      "messageType": "text",
+      "mediaUrl": null,
+      "mediaApiUrl": null,
+      "isRead": false,
+      "readAt": null,
+      "createdAt": "2026-02-10T12:29:00.000Z",
+      "updatedAt": "2026-02-10T12:29:00.000Z",
       "sender": {
         "id": "uuid",
         "firstName": "John",
@@ -4571,6 +4592,9 @@ Authorization: Bearer <access_token>
 }
 ```
 
+> **Note:** `mediaUrl` and `mediaApiUrl` are `null` for text-only messages. Use the `mediaApiUrl` with an authenticated `GET` request to fetch the image (see [Frontend Image Preview Integration](#frontend-image-preview-integration)).
+```
+
 **Error Responses:**
 
 | Status | Description |
@@ -4583,15 +4607,27 @@ Authorization: Bearer <access_token>
 
 #### POST `/messages/conversations/:conversationId`
 
-Send a message in a conversation (REST fallback — prefer Socket.IO `send_message` event for real-time delivery).
+Send a message in a conversation (REST fallback — prefer Socket.IO `send_message` event for real-time text delivery). Supports optional photo attachments via `multipart/form-data`.
 
 **Headers:**
 
 ```
 Authorization: Bearer <access_token>
+Content-Type: multipart/form-data   (when sending a photo)
+Content-Type: application/json       (text-only messages)
 ```
 
-**Request Body:**
+**Request Body (multipart/form-data):**
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| content | string | No* | Message text |
+| messageType | string | No | `"text"` (default), `"image"`, or `"file"` — auto-set to `"image"` when a photo is attached |
+| photo | file | No* | Image file (JPEG, PNG, GIF, WEBP — max 5 MB) |
+
+> \* At least one of `content` or `photo` must be provided. You can send both (photo with a caption).
+
+**Text-only example (JSON):**
 
 ```json
 {
@@ -4600,10 +4636,14 @@ Authorization: Bearer <access_token>
 }
 ```
 
-| Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| content | string | Yes | Message text (cannot be empty) |
-| messageType | string | No | `"text"` (default), `"image"`, or `"file"` |
+**Photo example (multipart/form-data):**
+
+```
+curl -X POST /messages/conversations/<id> \
+  -H "Authorization: Bearer <token>" \
+  -F "photo=@/path/to/photo.jpg" \
+  -F "content=Check out this photo!"
+```
 
 **Success Response (201):**
 
@@ -4613,8 +4653,10 @@ Authorization: Bearer <access_token>
     "id": "uuid",
     "conversationId": "uuid",
     "senderUserId": "uuid",
-    "content": "Hello! How is Jane doing today?",
-    "messageType": "text",
+    "content": "Check out this photo!",
+    "messageType": "image",
+    "mediaUrl": "secure-file-uuid",
+    "mediaApiUrl": "/files/secure-file-uuid",
     "isRead": false,
     "readAt": null,
     "createdAt": "2026-02-10T12:30:00.000Z",
@@ -4628,13 +4670,18 @@ Authorization: Bearer <access_token>
 }
 ```
 
+| Response Field | Description |
+|----------------|-------------|
+| mediaUrl | The `SecureFile.id` of the uploaded photo (`null` for text-only messages) |
+| mediaApiUrl | Convenience URL to fetch the photo via `GET /files/<id>` (`null` for text-only) |
+
 > **Note:** This endpoint also emits a `new_message` Socket.IO event to all participants in the conversation room.
 
 **Error Responses:**
 
 | Status | Description |
 |--------|-------------|
-| 400 | Message content is required |
+| 400 | Message content or photo is required / Invalid file type / File too large |
 | 401 | Unauthorized |
 | 404 | Conversation not found |
 | 500 | Server error |
@@ -4764,7 +4811,9 @@ socket.on("joined_conversation", ({ conversationId }) => {
 
 ##### `send_message`
 
-Send a message in real time.
+Send a message in real time. For photo messages, upload the image first via the REST endpoint `POST /messages/conversations/:conversationId` (multipart), then use the returned `mediaUrl` here — or simply use the REST endpoint for photo messages directly.
+
+**Text message:**
 
 ```javascript
 socket.emit("send_message", {
@@ -4774,11 +4823,24 @@ socket.emit("send_message", {
 });
 ```
 
+**Photo message (using a pre-uploaded SecureFile ID):**
+
+```javascript
+socket.emit("send_message", {
+  conversationId: "<conversationId>",
+  content: "Look at this!",       // optional caption
+  mediaUrl: "<secureFile-uuid>"   // from a prior REST upload
+});
+```
+
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | conversationId | string (UUID) | Yes | Target conversation |
-| content | string | Yes | Message text |
-| messageType | string | No | `"text"` (default), `"image"`, or `"file"` |
+| content | string | No* | Message text / caption |
+| messageType | string | No | `"text"` (default), `"image"`, or `"file"` — auto-set to `"image"` when `mediaUrl` is provided |
+| mediaUrl | string (UUID) | No* | `SecureFile.id` of a previously uploaded photo |
+
+> \* At least one of `content` or `mediaUrl` must be provided.
 
 ---
 
@@ -4821,7 +4883,11 @@ Emitted to all participants in the conversation room when a new message is sent.
 ```javascript
 socket.on("new_message", (message) => {
   // message includes full sender info
-  console.log(`${message.sender.firstName}: ${message.content}`);
+  if (message.mediaApiUrl) {
+    console.log(`${message.sender.firstName} sent a photo`);
+  } else {
+    console.log(`${message.sender.firstName}: ${message.content}`);
+  }
 });
 ```
 
@@ -4832,8 +4898,10 @@ socket.on("new_message", (message) => {
   "id": "uuid",
   "conversationId": "uuid",
   "senderUserId": "uuid",
-  "content": "Hello! How is Jane doing today?",
-  "messageType": "text",
+  "content": "Look at this!",
+  "messageType": "image",
+  "mediaUrl": "secure-file-uuid",
+  "mediaApiUrl": "/files/secure-file-uuid",
   "isRead": false,
   "readAt": null,
   "createdAt": "2026-02-10T12:30:00.000Z",
@@ -4844,6 +4912,9 @@ socket.on("new_message", (message) => {
     "profilePhotoUrl": "uuid-or-null"
   }
 }
+```
+
+> `mediaUrl` and `mediaApiUrl` are `null` for text-only messages.
 ```
 
 ---
@@ -4868,6 +4939,9 @@ socket.on("notification", (data) => {
   "senderName": "John Doe",
   "createdAt": "2026-02-10T12:30:00.000Z"
 }
+```
+
+> For photo-only messages (no text), `preview` will be `"📷 Photo"`.
 ```
 
 ---
@@ -4946,8 +5020,9 @@ socket.on("error_message", ({ error }) => {
 | id | UUID | Primary key |
 | conversationId | UUID | References `conversations.id` |
 | senderUserId | UUID | References `users.id` — who sent the message |
-| content | TEXT | Message body |
+| content | TEXT (nullable) | Message body / caption. `null` for photo-only messages |
 | messageType | ENUM | `"text"`, `"image"`, or `"file"` |
+| mediaUrl | UUID (nullable) | References `secure_files.id` — the attached photo/file. `null` for text-only messages |
 | isRead | BOOLEAN | Whether the message has been read |
 | readAt | TIMESTAMP | When the message was read |
 | createdAt | TIMESTAMP | Auto-managed |

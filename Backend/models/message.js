@@ -32,11 +32,16 @@ const Message = sequelize.define("Message", {
     },
     content: {
         type: DataTypes.TEXT,
-        allowNull: false
+        allowNull: true
     },
     messageType: {
         type: DataTypes.ENUM("text", "image", "file"),
         defaultValue: "text"
+    },
+    mediaUrl: {
+        type: DataTypes.UUID,
+        allowNull: true,
+        comment: "References SecureFile.id for image/file attachments"
     },
     isRead: {
         type: DataTypes.BOOLEAN,

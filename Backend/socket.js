@@ -12,16 +12,20 @@ let io = null;
  * Call once from index.js after creating the server.
  */
 export function initSocket(httpServer) {
+    const corsOrigin = process.env.CORS_ORIGIN || "*";
+    
     io = new Server(httpServer, {
         cors: {
-            origin: process.env.CORS_ORIGIN || "*",
+            origin: corsOrigin === "*" ? true : corsOrigin.split(",").map(o => o.trim()),
             methods: ["GET", "POST"],
             credentials: true
         },
         transports: ["polling", "websocket"],
         allowUpgrades: true,
         pingTimeout: 60000,
-        pingInterval: 25000
+        pingInterval: 25000,
+        // Allow connections even with self-signed certs in development
+        allowEIO3: true
     });
 
     // ── authentication middleware ───────────────────────────────────────────
@@ -90,10 +94,15 @@ export function initSocket(httpServer) {
         });
 
         // ── send message via socket ────────────────────────────────────────
-        socket.on("send_message", async ({ conversationId, content, messageType }) => {
+        // For image messages, upload the photo via REST first, then pass
+        // the returned mediaUrl (SecureFile ID) here.
+        socket.on("send_message", async ({ conversationId, content, messageType, mediaUrl }) => {
             try {
-                if (!content || !content.trim()) {
-                    return socket.emit("error_message", { error: "Message content is required" });
+                const hasContent = content && content.trim();
+                const hasMedia = !!mediaUrl;
+
+                if (!hasContent && !hasMedia) {
+                    return socket.emit("error_message", { error: "Message content or mediaUrl is required" });
                 }
 
                 const conv = await Conversation.findOne({
@@ -110,11 +119,14 @@ export function initSocket(httpServer) {
                     return socket.emit("error_message", { error: "Conversation not found or access denied" });
                 }
 
+                const resolvedType = hasMedia ? "image" : (messageType || "text");
+
                 const message = await Message.create({
                     conversationId,
                     senderUserId: userId,
-                    content: content.trim(),
-                    messageType: messageType || "text"
+                    content: hasContent ? content.trim() : null,
+                    messageType: resolvedType,
+                    mediaUrl: mediaUrl || null
                 });
 
                 await conv.update({ lastMessageAt: new Date() });
@@ -125,17 +137,26 @@ export function initSocket(httpServer) {
                     ]
                 });
 
+                // Attach the image API URL for convenience
+                const messageData = fullMessage.toJSON();
+                if (messageData.mediaUrl) {
+                    messageData.mediaApiUrl = `/files/${messageData.mediaUrl}`;
+                }
+
                 // broadcast to the conversation room (including sender)
-                io.to(`conversation:${conversationId}`).emit("new_message", fullMessage);
+                io.to(`conversation:${conversationId}`).emit("new_message", messageData);
 
                 // push a lightweight notification to the other user's personal room
                 const recipientUserId = conv.parentUserId === userId
                     ? conv.caregiverUserId
                     : conv.parentUserId;
+                const preview = hasContent
+                    ? content.trim().substring(0, 100)
+                    : "📷 Photo";
                 io.to(`user:${recipientUserId}`).emit("notification", {
                     type: "new_message",
                     conversationId,
-                    preview: content.trim().substring(0, 100),
+                    preview,
                     senderName: `${fullMessage.sender.firstName} ${fullMessage.sender.lastName}`,
                     createdAt: fullMessage.createdAt
                 });

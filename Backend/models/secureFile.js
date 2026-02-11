@@ -25,7 +25,7 @@ const SecureFile = sequelize.define("SecureFile", {
     },
     // File type category (idProofs, certifications, profilePhotos, etc.)
     fileCategory: {
-        type: DataTypes.ENUM("idProofs", "certifications", "profilePhotos", "childPhotos", "general"),
+        type: DataTypes.ENUM("idProofs", "certifications", "profilePhotos", "childPhotos", "messagePhotos", "general"),
         allowNull: false
     },
     // MIME type

@@ -110,7 +110,7 @@ app.use(errorHandler);
 const server = http.createServer(app);
 initSocket(server);
 
-// start server
-server.listen(PORT, () => {
-  logger.info(`Server listening on http://localhost:${PORT}`);
+// start server - bind to 0.0.0.0 for external/mobile access
+server.listen(PORT, "0.0.0.0", () => {
+  logger.info(`Server listening on http://0.0.0.0:${PORT}`);
 });
