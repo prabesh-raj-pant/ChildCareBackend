@@ -5,7 +5,9 @@ import {
     uploadCertification,
     uploadProfilePhoto,
     uploadChildPhoto,
-    handleUploadError
+    handleUploadError,
+    compressImage,
+    compressImages
 } from "../middlewares/upload.js";
 import {
     uploadIdProofPhoto,
@@ -33,6 +35,7 @@ router.post(
     "/upload/id-proof",
     uploadIdProof,
     handleUploadError,
+    compressImage,
     uploadIdProofPhoto
 );
 
@@ -45,6 +48,7 @@ router.post(
     "/upload/certifications",
     uploadCertification,
     handleUploadError,
+    compressImages,
     uploadCaregiverCertification
 );
 
@@ -57,6 +61,7 @@ router.post(
     "/upload/profile-photo",
     uploadProfilePhoto,
     handleUploadError,
+    compressImage,
     uploadUserProfilePhoto
 );
 
@@ -69,6 +74,7 @@ router.post(
     "/upload/child-photo",
     uploadChildPhoto,
     handleUploadError,
+    compressImage,
     uploadChildPhotoHandler
 );
 

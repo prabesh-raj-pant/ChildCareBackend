@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { restrictToLoggedinUserOnly } from "../middlewares/auth.js";
-import { uploadMessagePhoto, handleUploadError } from "../middlewares/upload.js";
+import { uploadMessagePhoto, handleUploadError, compressImage } from "../middlewares/upload.js";
 import {
     getConversations,
     createConversation,
@@ -21,7 +21,7 @@ router.post("/conversations", createConversation);
 
 // messages within a conversation (supports multipart/form-data with optional photo)
 router.get("/conversations/:conversationId", getMessages);
-router.post("/conversations/:conversationId", uploadMessagePhoto, handleUploadError, sendMessage);
+router.post("/conversations/:conversationId", uploadMessagePhoto, handleUploadError, compressImage, sendMessage);
 
 // read receipts
 router.put("/:messageId/read", markMessageRead);

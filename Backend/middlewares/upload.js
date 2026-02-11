@@ -2,6 +2,7 @@ import multer from "multer";
 import path from "path";
 import fs from "fs";
 import crypto from "crypto";
+import sharp from "sharp";
 import { fileURLToPath } from "url";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -34,12 +35,148 @@ const ALLOWED_MIME_TYPES = {
     all: ["image/jpeg", "image/png", "image/gif", "image/webp", "application/pdf"]
 };
 
-// Max file sizes (in bytes)
+// Max file sizes (in bytes) — multer limit is generous; we compress afterwards
 const MAX_FILE_SIZES = {
-    image: 5 * 1024 * 1024,      // 5MB
+    image: 10 * 1024 * 1024,     // 10MB (pre-compression intake)
     document: 10 * 1024 * 1024,  // 10MB
-    default: 5 * 1024 * 1024     // 5MB
+    default: 10 * 1024 * 1024    // 10MB
 };
+
+// ─── Image compression settings ────────────────────────────────────────────
+const COMPRESS_TARGET_MIN = 200 * 1024;  // 200 KB
+const COMPRESS_TARGET_MAX = 1 * 1024 * 1024; // 1 MB
+const COMPRESSIBLE_MIMES = ["image/jpeg", "image/png", "image/webp"];
+
+/**
+ * Middleware: compress a single uploaded image (req.file) to 200 KB – 1 MB.
+ * GIFs are skipped (sharp would lose animation).
+ * If the file is already under 1 MB it is left untouched.
+ * Replaces the file on disk and updates req.file.size / path / filename.
+ */
+export async function compressImage(req, res, next) {
+    try {
+        if (!req.file) return next();
+        if (!COMPRESSIBLE_MIMES.includes(req.file.mimetype)) return next();
+
+        const originalSize = req.file.size;
+        // Already small enough → skip
+        if (originalSize <= COMPRESS_TARGET_MAX) return next();
+
+        const filePath = req.file.path;
+        const ext = path.extname(req.file.filename).toLowerCase();
+
+        // Determine output format
+        let sharpPipeline = sharp(filePath).rotate(); // auto-orient EXIF
+        const isJpeg = ext === ".jpg" || ext === ".jpeg" || req.file.mimetype === "image/jpeg";
+        const isPng = ext === ".png" || req.file.mimetype === "image/png";
+        const isWebp = ext === ".webp" || req.file.mimetype === "image/webp";
+
+        // Resize if very large dimensions (keep aspect ratio)
+        const metadata = await sharp(filePath).metadata();
+        const MAX_DIM = 2048;
+        if (metadata.width > MAX_DIM || metadata.height > MAX_DIM) {
+            sharpPipeline = sharpPipeline.resize({
+                width: MAX_DIM,
+                height: MAX_DIM,
+                fit: "inside",
+                withoutEnlargement: true
+            });
+        }
+
+        // Iteratively lower quality until we hit the target range
+        let quality = 80;
+        let buffer;
+        const MIN_QUALITY = 20;
+
+        while (quality >= MIN_QUALITY) {
+            let pipeline = sharpPipeline.clone();
+            if (isJpeg) pipeline = pipeline.jpeg({ quality, mozjpeg: true });
+            else if (isPng) pipeline = pipeline.png({ quality, effort: 8 });
+            else if (isWebp) pipeline = pipeline.webp({ quality });
+
+            buffer = await pipeline.toBuffer();
+
+            if (buffer.length <= COMPRESS_TARGET_MAX) break;
+            quality -= 10;
+        }
+
+        // Write compressed buffer back to disk
+        await fs.promises.writeFile(filePath, buffer);
+
+        // Update req.file metadata so downstream code has correct size
+        req.file.size = buffer.length;
+
+        console.log(
+            `[compress] ${req.file.originalname}: ${(originalSize / 1024).toFixed(0)} KB → ${(buffer.length / 1024).toFixed(0)} KB (q=${quality})`
+        );
+
+        next();
+    } catch (err) {
+        console.error("[compress] image compression failed, continuing with original:", err.message);
+        // Non-fatal — continue with the uncompressed file
+        next();
+    }
+}
+
+/**
+ * Middleware: compress multiple uploaded images (req.files) to 200 KB – 1 MB each.
+ */
+export async function compressImages(req, res, next) {
+    try {
+        if (!req.files || req.files.length === 0) return next();
+
+        for (const file of req.files) {
+            if (!COMPRESSIBLE_MIMES.includes(file.mimetype)) continue;
+            if (file.size <= COMPRESS_TARGET_MAX) continue;
+
+            const originalSize = file.size;
+            const filePath = file.path;
+            const ext = path.extname(file.filename).toLowerCase();
+
+            let sharpPipeline = sharp(filePath).rotate();
+            const isJpeg = ext === ".jpg" || ext === ".jpeg" || file.mimetype === "image/jpeg";
+            const isPng = ext === ".png" || file.mimetype === "image/png";
+            const isWebp = ext === ".webp" || file.mimetype === "image/webp";
+
+            const metadata = await sharp(filePath).metadata();
+            const MAX_DIM = 2048;
+            if (metadata.width > MAX_DIM || metadata.height > MAX_DIM) {
+                sharpPipeline = sharpPipeline.resize({
+                    width: MAX_DIM,
+                    height: MAX_DIM,
+                    fit: "inside",
+                    withoutEnlargement: true
+                });
+            }
+
+            let quality = 80;
+            let buffer;
+            const MIN_QUALITY = 20;
+
+            while (quality >= MIN_QUALITY) {
+                let pipeline = sharpPipeline.clone();
+                if (isJpeg) pipeline = pipeline.jpeg({ quality, mozjpeg: true });
+                else if (isPng) pipeline = pipeline.png({ quality, effort: 8 });
+                else if (isWebp) pipeline = pipeline.webp({ quality });
+                buffer = await pipeline.toBuffer();
+                if (buffer.length <= COMPRESS_TARGET_MAX) break;
+                quality -= 10;
+            }
+
+            await fs.promises.writeFile(filePath, buffer);
+            file.size = buffer.length;
+
+            console.log(
+                `[compress] ${file.originalname}: ${(originalSize / 1024).toFixed(0)} KB → ${(buffer.length / 1024).toFixed(0)} KB (q=${quality})`
+            );
+        }
+
+        next();
+    } catch (err) {
+        console.error("[compress] multi-image compression failed, continuing:", err.message);
+        next();
+    }
+}
 
 /**
  * Generate a secure random filename
