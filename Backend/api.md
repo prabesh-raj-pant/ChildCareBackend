@@ -35,6 +35,7 @@ Base URL: `http://localhost:8000`
     - [GET `/profile/parent`](#get-profileparent)
     - [GET `/profile/me`](#get-profileme)
     - [PUT `/profile/me`](#put-profileme)
+    - [GET `/profile/caregiver/:caregiverId/parent-view`](#get-profilecaregiveridparent-view)
   - [Children](#children)
     - [GET `/children`](#get-children)
     - [GET `/children/:id`](#get-childrenid)
@@ -63,6 +64,7 @@ Base URL: `http://localhost:8000`
     - [GET `/activity-logs/:id`](#get-activity-logsid)
     - [PUT `/activity-logs/:id`](#put-activity-logsid)
     - [DELETE `/activity-logs/:id`](#delete-activity-logsid)
+    - [GET `/activity-logs/parent/child/:childId`](#get-activity-logsparentchildchildid)
   - [Activity Log Database Schema](#activity-log-database-schema)
     - [activity\_logs Table](#activity_logs-table)
     - [child\_caregiver\_assignments Table](#child_caregiver_assignments-table)
@@ -1317,6 +1319,78 @@ Authorization: Bearer <access_token>
 | 401 | Unauthorized - Invalid or missing token |
 | 403 | Access denied - Admin role required |
 | 404 | Profile not found |
+| 500 | Server error |
+
+---
+
+### GET `/profile/caregiver/:caregiverId/parent-view`
+
+Get a caregiver's public profile as a parent. Only accessible if the caregiver is currently assigned to one of the parent's children. Returns profile picture, name, experience, verified certificates, and contact information.
+
+**Headers:**
+
+```
+Authorization: Bearer <access_token>
+```
+
+**Access:** Parent only
+
+**URL Parameters:**
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| caregiverId | uuid | Yes | The caregiver profile ID |
+
+**Success Response (200):**
+
+```json
+{
+  "message": "Caregiver profile retrieved successfully",
+  "caregiver": {
+    "caregiverId": "uuid",
+    "name": {
+      "firstName": "Jane",
+      "middleName": null,
+      "lastName": "Doe",
+      "fullName": "Jane Doe"
+    },
+    "profilePhoto": {
+      "profilePhotoUrl": "uuid or null",
+      "profilePhotoApiUrl": "/files/uuid or null"
+    },
+    "contact": {
+      "email": "jane.doe@example.com",
+      "phoneNumber": "+1234567890"
+    },
+    "experience": {
+      "centerName": "Sunshine Daycare",
+      "role": "Lead Caregiver",
+      "experienceYears": 5,
+      "ageGroupHandled": "2-5",
+      "bio": "Passionate about early childhood development..."
+    },
+    "verifiedCertificates": [
+      {
+        "id": "uuid",
+        "certificateName": "First Aid Certification",
+        "certificateUrl": "uuid",
+        "certificateApiUrl": "/files/uuid",
+        "verificationStatus": "verified",
+        "verifiedAt": "2026-01-15T10:00:00.000Z",
+        "badgeType": "gold"
+      }
+    ]
+  }
+}
+```
+
+**Error Responses:**
+
+| Status | Description |
+|--------|-------------|
+| 401 | Unauthorized |
+| 403 | Access denied - Parent role required, or caregiver not assigned to any of your children |
+| 404 | Parent profile not found, or caregiver profile not found |
 | 500 | Server error |
 
 ---
@@ -2768,6 +2842,93 @@ No content.
 | 401 | Unauthorized |
 | 403 | Access denied - Caregiver role required |
 | 404 | Activity log not found |
+| 500 | Server error |
+
+---
+
+### GET `/activity-logs/parent/child/:childId`
+
+Get activity logs for a specific child belonging to the authenticated parent. Returns all activity logs with caregiver info for each log entry.
+
+**Headers:**
+
+```
+Authorization: Bearer <access_token>
+```
+
+**Access:** Parent only
+
+**URL Parameters:**
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| childId | uuid | Yes | ID of the child |
+
+**Query Parameters:**
+
+| Parameter | Type | Default | Description |
+|-----------|------|---------|-------------|
+| activityType | string | - | Filter by type: `attendance`, `meal`, `nap`, `play`, `learning`, `hygiene`, `incident` |
+| startDate | ISO date | - | Filter logs from this date |
+| endDate | ISO date | - | Filter logs until this date |
+| page | integer | 1 | Page number |
+| limit | integer | 20 | Items per page |
+
+**Success Response (200):**
+
+```json
+{
+  "message": "Child activity logs retrieved successfully",
+  "child": {
+    "id": "uuid",
+    "fullName": "Child Name"
+  },
+  "activityLogs": [
+    {
+      "id": "uuid",
+      "childId": "uuid",
+      "caregiverId": "uuid",
+      "activityType": "meal",
+      "notes": "Had lunch - ate well",
+      "photoUrl": "uuid or null",
+      "photoApiUrl": "/files/uuid or null",
+      "activityTime": "2026-02-11T12:30:00.000Z",
+      "child": {
+        "id": "uuid",
+        "fullName": "Child Name",
+        "photoUrl": "uuid or null",
+        "photoApiUrl": "/files/uuid or null"
+      },
+      "caregiver": {
+        "id": "uuid",
+        "userId": "uuid",
+        "user": {
+          "firstName": "Jane",
+          "lastName": "Doe",
+          "profilePhotoUrl": "uuid or null",
+          "profilePhotoApiUrl": "/files/uuid or null"
+        }
+      },
+      "createdAt": "2026-02-11T12:30:00.000Z",
+      "updatedAt": "2026-02-11T12:30:00.000Z"
+    }
+  ],
+  "pagination": {
+    "total": 25,
+    "page": 1,
+    "limit": 20,
+    "totalPages": 2
+  }
+}
+```
+
+**Error Responses:**
+
+| Status | Description |
+|--------|-------------|
+| 401 | Unauthorized |
+| 403 | Access denied - Parent role required |
+| 404 | Child not found or does not belong to parent |
 | 500 | Server error |
 
 ---

@@ -5,7 +5,8 @@ import {
   getCaregiverProfile,
   getAdminProfile,
   getMyProfile,
-  updateMyProfile
+  updateMyProfile,
+  getCaregiverProfileForParent
 } from "../controllers/profile.js";
 import { restrictToLoggedinUserOnly } from "../middlewares/auth.js";
 
@@ -71,6 +72,35 @@ router.get("/parent", restrictToLoggedinUserOnly, getParentProfile);
  *         description: Profile not found
  */
 router.get("/caregiver", restrictToLoggedinUserOnly, getCaregiverProfile);
+
+/**
+ * @swagger
+ * /profile/caregiver/{caregiverId}/parent-view:
+ *   get:
+ *     summary: Get caregiver profile for parent
+ *     description: Returns a caregiver's public profile visible to parents. Only accessible if the caregiver is assigned to one of the parent's children. Includes profile picture, name, experience, verified certificates, and contact info.
+ *     tags: [Profile]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: caregiverId
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *         description: The caregiver profile ID
+ *     responses:
+ *       200:
+ *         description: Caregiver profile retrieved successfully
+ *       401:
+ *         description: Unauthorized
+ *       403:
+ *         description: Access denied - Parent role required or caregiver not assigned to your children
+ *       404:
+ *         description: Caregiver profile not found
+ */
+router.get("/caregiver/:caregiverId/parent-view", restrictToLoggedinUserOnly, getCaregiverProfileForParent);
 
 /**
  * @swagger

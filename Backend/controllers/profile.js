@@ -8,6 +8,7 @@ import Child from "../models/child.js";
 import PickupAuthorization from "../models/pickupAuthorization.js";
 import CaregiverProfessionalDetails from "../models/caregiverProfessionalDetails.js";
 import CaregiverCertification from "../models/caregiverCertification.js";
+import ChildCaregiverAssignment from "../models/childCaregiverAssignment.js";
 import { generateFileApiUrl, transformProfileWithImageUrls } from "./file.js";
 
 /**
@@ -376,6 +377,141 @@ export async function updateMyProfile(req, res) {
       error: err?.message,
       stack: err?.stack,
       route: "/profile/me",
+      userId: req.user?.id
+    });
+    const resp = { error: "Server error" };
+    if (process.env.NODE_ENV !== "production") resp.details = err?.message;
+    return res.status(500).json(resp);
+  }
+}
+
+/**
+ * Get Caregiver Profile for Parent - Returns a caregiver's public profile
+ * Parents can view caregiver profiles for caregivers assigned to their children
+ * Includes: profile picture, name, experience, verified certificates, and contact info
+ * @route GET /profile/caregiver/:caregiverId/parent-view
+ * @access Private (Parent only)
+ */
+export async function getCaregiverProfileForParent(req, res) {
+  try {
+    const userId = req.user.id;
+    const userRole = req.user.role;
+    const { caregiverId } = req.params;
+
+    // Verify user is a parent
+    if (userRole !== "Parent") {
+      return res.status(403).json({ error: "Access denied. Parent role required." });
+    }
+
+    // Get parent profile
+    const parentProfile = await ParentProfile.findOne({
+      where: { userId }
+    });
+
+    if (!parentProfile) {
+      return res.status(404).json({ error: "Parent profile not found" });
+    }
+
+    // Verify the caregiver is assigned to at least one of the parent's children
+    const parentChildren = await Child.findAll({
+      where: { parentId: parentProfile.id },
+      attributes: ["id"]
+    });
+
+    const childIds = parentChildren.map(c => c.id);
+
+    if (childIds.length === 0) {
+      return res.status(403).json({ error: "No children found. You can only view caregivers assigned to your children." });
+    }
+
+    const { Op } = (await import("sequelize")).default;
+    const assignment = await ChildCaregiverAssignment.findOne({
+      where: {
+        childId: { [Op.in]: childIds },
+        caregiverId,
+        isActive: true
+      }
+    });
+
+    if (!assignment) {
+      return res.status(403).json({
+        error: "Access denied. This caregiver is not assigned to any of your children."
+      });
+    }
+
+    // Fetch caregiver profile with user info, professional details, and verified certifications
+    const caregiverProfile = await CaregiverProfile.findByPk(caregiverId, {
+      include: [
+        {
+          model: User,
+          as: "user",
+          attributes: ["id", "firstName", "middleName", "lastName", "email", "phoneNumber", "profilePhotoUrl"]
+        },
+        {
+          model: CaregiverProfessionalDetails,
+          as: "professionalDetails"
+        },
+        {
+          model: CaregiverCertification,
+          as: "certifications",
+          where: { isVerified: true },
+          required: false,
+          attributes: ["id", "certificateName", "certificateUrl", "isVerified", "verificationStatus", "verifiedAt", "badgeType"]
+        }
+      ]
+    });
+
+    if (!caregiverProfile) {
+      return res.status(404).json({ error: "Caregiver profile not found" });
+    }
+
+    const profileData = caregiverProfile.toJSON ? caregiverProfile.toJSON() : { ...caregiverProfile };
+
+    // Build the public caregiver profile response
+    const response = {
+      caregiverId: profileData.id,
+      name: {
+        firstName: profileData.user?.firstName,
+        middleName: profileData.user?.middleName,
+        lastName: profileData.user?.lastName,
+        fullName: [profileData.user?.firstName, profileData.user?.middleName, profileData.user?.lastName].filter(Boolean).join(" ")
+      },
+      profilePhoto: {
+        profilePhotoUrl: profileData.user?.profilePhotoUrl,
+        profilePhotoApiUrl: generateFileApiUrl(profileData.user?.profilePhotoUrl)
+      },
+      contact: {
+        email: profileData.user?.email,
+        phoneNumber: profileData.user?.phoneNumber
+      },
+      experience: profileData.professionalDetails ? {
+        centerName: profileData.professionalDetails.centerName,
+        role: profileData.professionalDetails.role,
+        experienceYears: profileData.professionalDetails.experience,
+        ageGroupHandled: profileData.professionalDetails.ageGroupHandled,
+        bio: profileData.professionalDetails.bio
+      } : null,
+      verifiedCertificates: (profileData.certifications || []).map(cert => ({
+        id: cert.id,
+        certificateName: cert.certificateName,
+        certificateUrl: cert.certificateUrl,
+        certificateApiUrl: generateFileApiUrl(cert.certificateUrl),
+        verificationStatus: cert.verificationStatus,
+        verifiedAt: cert.verifiedAt,
+        badgeType: cert.badgeType
+      }))
+    };
+
+    return res.json({
+      message: "Caregiver profile retrieved successfully",
+      caregiver: response
+    });
+  } catch (err) {
+    logger.error({
+      msg: "Get caregiver profile for parent error",
+      error: err?.message,
+      stack: err?.stack,
+      route: "/profile/caregiver/:caregiverId/parent-view",
       userId: req.user?.id
     });
     const resp = { error: "Server error" };

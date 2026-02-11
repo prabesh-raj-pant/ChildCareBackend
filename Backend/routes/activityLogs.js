@@ -7,7 +7,8 @@ import {
     getActivityLogById,
     updateActivityLog,
     deleteActivityLog,
-    getActivityTypes
+    getActivityTypes,
+    getChildActivityLogsForParent
 } from "../controllers/activityLog.js";
 import { restrictToLoggedinUserOnly } from "../middlewares/auth.js";
 import { createUploadMiddleware, handleUploadError } from "../middlewares/upload.js";
@@ -100,6 +101,65 @@ router.get("/types", restrictToLoggedinUserOnly, getActivityTypes);
  *         description: Access denied - Caregiver role required
  */
 router.get("/assigned-children", restrictToLoggedinUserOnly, getAssignedChildren);
+
+/**
+ * @swagger
+ * /activity-logs/parent/child/{childId}:
+ *   get:
+ *     summary: Get activity logs for parent's child
+ *     description: Returns all activity logs for a specific child belonging to the authenticated parent. Includes caregiver info for each log.
+ *     tags: [Activity Logs]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: childId
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *         description: ID of the child
+ *       - in: query
+ *         name: activityType
+ *         schema:
+ *           type: string
+ *           enum: [attendance, meal, nap, play, learning, hygiene, incident]
+ *         description: Filter by activity type
+ *       - in: query
+ *         name: startDate
+ *         schema:
+ *           type: string
+ *           format: date-time
+ *         description: Filter logs from this date
+ *       - in: query
+ *         name: endDate
+ *         schema:
+ *           type: string
+ *           format: date-time
+ *         description: Filter logs until this date
+ *       - in: query
+ *         name: page
+ *         schema:
+ *           type: integer
+ *           default: 1
+ *         description: Page number for pagination
+ *       - in: query
+ *         name: limit
+ *         schema:
+ *           type: integer
+ *           default: 20
+ *         description: Number of items per page
+ *     responses:
+ *       200:
+ *         description: Child activity logs retrieved successfully
+ *       401:
+ *         description: Unauthorized
+ *       403:
+ *         description: Access denied - Parent role required
+ *       404:
+ *         description: Child not found or does not belong to parent
+ */
+router.get("/parent/child/:childId", restrictToLoggedinUserOnly, getChildActivityLogsForParent);
 
 /**
  * @swagger

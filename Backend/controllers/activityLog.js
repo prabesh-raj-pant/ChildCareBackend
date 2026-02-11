@@ -8,6 +8,8 @@ import ChildCaregiverAssignment from "../models/childCaregiverAssignment.js";
 import CaregiverProfile from "../models/caregiverProfile.js";
 import Child from "../models/child.js";
 import SecureFile from "../models/secureFile.js";
+import ParentProfile from "../models/parentProfile.js";
+import User from "../models/user.js";
 import { generateFileApiUrl } from "./file.js";
 import { deleteFile } from "../middlewares/upload.js";
 
@@ -587,5 +589,132 @@ export async function getActivityTypes(req, res) {
             route: "GET /activity-logs/types"
         });
         return res.status(500).json({ error: "Server error" });
+    }
+}
+
+/**
+ * Get activity logs for a parent's child
+ * Parents can view all activity logs for their own children
+ * @route GET /activity-logs/parent/child/:childId
+ * @access Private (Parent only)
+ */
+export async function getChildActivityLogsForParent(req, res) {
+    try {
+        const userId = req.user.id;
+        const userRole = req.user.role;
+        const { childId } = req.params;
+
+        // Verify user is a parent
+        if (userRole !== "Parent") {
+            return res.status(403).json({ error: "Access denied. Parent role required." });
+        }
+
+        // Get parent profile
+        const parentProfile = await ParentProfile.findOne({
+            where: { userId }
+        });
+
+        if (!parentProfile) {
+            return res.status(404).json({ error: "Parent profile not found" });
+        }
+
+        // Verify child belongs to this parent
+        const child = await Child.findOne({
+            where: {
+                id: childId,
+                parentId: parentProfile.id
+            }
+        });
+
+        if (!child) {
+            return res.status(404).json({ error: "Child not found or does not belong to you." });
+        }
+
+        const { activityType, startDate, endDate, page = 1, limit = 20 } = req.query;
+
+        // Build filter conditions
+        const where = { childId };
+
+        if (activityType) {
+            where.activityType = activityType;
+        }
+
+        // Date range filter
+        if (startDate || endDate) {
+            const { Op } = (await import("sequelize")).default;
+            where.activityTime = {};
+            if (startDate) {
+                where.activityTime[Op.gte] = new Date(startDate);
+            }
+            if (endDate) {
+                where.activityTime[Op.lte] = new Date(endDate);
+            }
+        }
+
+        // Pagination
+        const offset = (parseInt(page) - 1) * parseInt(limit);
+
+        const { count, rows: activityLogs } = await ActivityLog.findAndCountAll({
+            where,
+            include: [
+                {
+                    model: Child,
+                    as: "child",
+                    attributes: ["id", "fullName", "photoUrl"]
+                },
+                {
+                    model: CaregiverProfile,
+                    as: "caregiver",
+                    attributes: ["id", "userId"],
+                    include: [{
+                        model: User,
+                        as: "user",
+                        attributes: ["firstName", "lastName", "profilePhotoUrl"]
+                    }]
+                }
+            ],
+            order: [["activityTime", "DESC"]],
+            limit: parseInt(limit),
+            offset
+        });
+
+        // Transform to include photo API URLs
+        const logs = activityLogs.map(log => {
+            const logData = log.toJSON ? log.toJSON() : { ...log };
+            logData.photoApiUrl = generateFileApiUrl(logData.photoUrl);
+            if (logData.child) {
+                logData.child.photoApiUrl = generateFileApiUrl(logData.child.photoUrl);
+            }
+            if (logData.caregiver?.user) {
+                logData.caregiver.user.profilePhotoApiUrl = generateFileApiUrl(logData.caregiver.user.profilePhotoUrl);
+            }
+            return logData;
+        });
+
+        return res.json({
+            message: "Child activity logs retrieved successfully",
+            child: {
+                id: child.id,
+                fullName: child.fullName
+            },
+            activityLogs: logs,
+            pagination: {
+                total: count,
+                page: parseInt(page),
+                limit: parseInt(limit),
+                totalPages: Math.ceil(count / parseInt(limit))
+            }
+        });
+    } catch (err) {
+        logger.error({
+            msg: "Get child activity logs for parent error",
+            error: err?.message,
+            stack: err?.stack,
+            route: "GET /activity-logs/parent/child/:childId",
+            userId: req.user?.id
+        });
+        const resp = { error: "Server error" };
+        if (process.env.NODE_ENV !== "production") resp.details = err?.message;
+        return res.status(500).json(resp);
     }
 }
