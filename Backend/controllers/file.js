@@ -9,6 +9,8 @@ import CaregiverProfile from "../models/caregiverProfile.js";
 import Child from "../models/child.js";
 import PickupAuthorization from "../models/pickupAuthorization.js";
 import CaregiverCertification from "../models/caregiverCertification.js";
+import Message from "../models/message.js";
+import Conversation from "../models/conversation.js";
 import { getSecureFilePath, deleteFile, UPLOAD_DIRS } from "../middlewares/upload.js";
 import logger from "../middlewares/logger.js";
 
@@ -568,6 +570,16 @@ async function checkFileAccess(secureFile, user) {
             return secureFile.uploadedBy === user.id;
 
         case "parent":
+            // Message photos: both conversation participants (parent & caregiver) can access
+            if (secureFile.entityType === "Message") {
+                const message = await Message.findByPk(secureFile.entityId, {
+                    include: [{ model: Conversation, as: "conversation" }]
+                });
+                if (!message || !message.conversation) return false;
+                const conv = message.conversation;
+                return conv.parentUserId === user.id || conv.caregiverUserId === user.id;
+            }
+
             // Parents can access their own files and files related to their children
             if (user.role === "Parent") {
                 const parentProfile = await ParentProfile.findOne({ where: { userId: user.id } });
