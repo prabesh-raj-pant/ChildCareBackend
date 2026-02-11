@@ -2,9 +2,12 @@ FROM node:24-alpine
 
 WORKDIR /app
 
+# Install native dependencies required by sharp
+RUN apk add --no-cache vips-dev build-base python3
+
 # Install dependencies
 COPY package*.json ./
-RUN if [ -f package-lock.json ]; then npm ci --omit=dev; else npm install --production --no-optional; fi
+RUN if [ -f package-lock.json ]; then npm ci --omit=dev; else npm install --production; fi
 
 # Copy source
 COPY . .
