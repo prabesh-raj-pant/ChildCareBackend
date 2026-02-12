@@ -1,4 +1,5 @@
 import express from "express";
+import Joi from "joi";
 import { restrictToLoggedinUserOnly } from "../middlewares/auth.js";
 import {
     uploadIdProof,
@@ -18,10 +19,26 @@ import {
     downloadSecureFile,
     deleteSecureFile,
     getFileMetadata,
-    listUserFiles
+    listUserFiles,
+    updateCaregiverCertification,
+    deleteCaregiverCertification
 } from "../controllers/file.js";
 
 const router = express.Router();
+
+// Validation helper
+function validate(schema) {
+    return (req, res, next) => {
+        const { error } = schema.validate(req.body);
+        if (error) return res.status(400).json({ error: error.details[0].message });
+        next();
+    };
+}
+
+// Update certification schema
+const updateCertificationSchema = Joi.object({
+    certificateName: Joi.string().min(1).max(255).required()
+});
 
 // All file routes require authentication
 router.use(restrictToLoggedinUserOnly);
@@ -50,6 +67,27 @@ router.post(
     handleUploadError,
     compressImages,
     uploadCaregiverCertification
+);
+
+/**
+ * @route PUT /files/certifications/:certificationId
+ * @desc Update caregiver certification name
+ * @access Private (Caregivers only - owner)
+ */
+router.put(
+    "/certifications/:certificationId",
+    validate(updateCertificationSchema),
+    updateCaregiverCertification
+);
+
+/**
+ * @route DELETE /files/certifications/:certificationId
+ * @desc Delete caregiver certification
+ * @access Private (Caregivers only - owner)
+ */
+router.delete(
+    "/certifications/:certificationId",
+    deleteCaregiverCertification
 );
 
 /**

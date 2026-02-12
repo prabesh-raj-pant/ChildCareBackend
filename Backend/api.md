@@ -47,6 +47,9 @@ Base URL: `http://localhost:8000`
     - [DELETE `/children/:childId/pickup-authorizations/:authId`](#delete-childrenchildidpickup-authorizationsauthid)
   - [File Management](#file-management)
     - [POST `/files/upload/id-proof`](#post-filesuploadid-proof)
+    - [PUT `/files/certifications/:certificationId`](#put-filescertificationscertificationid)
+    - [DELETE `/files/certifications/:certificationId`](#delete-filescertificationscertificationid)
+    - [POST `/files/upload/profile-photo`](#post-filesuploadprofile-photo)
     - [POST `/files/upload/child-photo`](#post-filesuploadchild-photo)
     - [DELETE `/files/:fileId`](#delete-filesfileid)
     - [GET `/files`](#get-files)
@@ -2115,7 +2118,7 @@ Content-Type: multipart/form-data
 
 ### POST `/files/upload/certifications`
 
-Upload caregiver certification documents. Supports multiple files.
+Upload caregiver certification documents. Supports multiple files with optional names.
 
 **Headers:**
 
@@ -2129,6 +2132,7 @@ Content-Type: multipart/form-data
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | certifications | file[] | Yes | PDF or image files. Max 10MB each. Up to 5 files |
+| certificateNames | string (JSON array) | No | JSON array of certificate names corresponding to each file. E.g., `["First Aid", "CPR"]` |
 
 **Success Response (201):**
 
@@ -2139,18 +2143,19 @@ Content-Type: multipart/form-data
     {
       "fileId": "uuid",
       "certificationId": "uuid",
+      "certificateName": "First Aid Certification",
       "originalName": "certificate1.pdf",
       "imageUrl": "/files/uuid"
     },
     {
       "fileId": "uuid",
       "certificationId": "uuid",
+      "certificateName": "CPR Certification",
       "originalName": "certificate2.pdf",
       "imageUrl": "/files/uuid"
     }
   ]
 }
-```
 ```
 
 **Error Responses:**
@@ -2160,6 +2165,101 @@ Content-Type: multipart/form-data
 | 400 | No files uploaded / Invalid file type |
 | 401 | Unauthorized |
 | 403 | Only caregivers can upload certifications |
+| 500 | Server error |
+
+---
+
+### PUT `/files/certifications/:certificationId`
+
+Update a caregiver's certification name.
+
+**Headers:**
+
+```
+Authorization: Bearer <access_token>
+Content-Type: application/json
+```
+
+**URL Parameters:**
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| certificationId | uuid | The certification ID |
+
+**Request Body:**
+
+```json
+{
+  "certificateName": "Updated Certificate Name"
+}
+```
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| certificateName | string | Yes | The new name for the certificate (1-255 characters) |
+
+**Success Response (200):**
+
+```json
+{
+  "message": "Certification updated successfully",
+  "certification": {
+    "id": "uuid",
+    "certificateName": "Updated Certificate Name",
+    "certificateUrl": "uuid",
+    "certificateApiUrl": "/files/uuid",
+    "isVerified": false,
+    "verificationStatus": "pending",
+    "badgeType": null,
+    "uploadedAt": "2026-02-12T10:00:00.000Z",
+    "updatedAt": "2026-02-12T11:00:00.000Z"
+  }
+}
+```
+
+**Error Responses:**
+
+| Status | Description |
+|--------|-------------|
+| 400 | certificateName is required / Invalid format |
+| 401 | Unauthorized |
+| 403 | Access denied / Not authorized to update this certification |
+| 404 | Certification not found |
+| 500 | Server error |
+
+---
+
+### DELETE `/files/certifications/:certificationId`
+
+Delete a caregiver's certification.
+
+**Headers:**
+
+```
+Authorization: Bearer <access_token>
+```
+
+**URL Parameters:**
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| certificationId | uuid | The certification ID |
+
+**Success Response (200):**
+
+```json
+{
+  "message": "Certification deleted successfully"
+}
+```
+
+**Error Responses:**
+
+| Status | Description |
+|--------|-------------|
+| 401 | Unauthorized |
+| 403 | Access denied / Not authorized to delete this certification |
+| 404 | Certification not found |
 | 500 | Server error |
 
 ---

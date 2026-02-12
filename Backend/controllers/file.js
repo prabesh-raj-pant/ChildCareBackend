@@ -186,9 +186,23 @@ export async function uploadCaregiverCertification(req, res) {
             return res.status(403).json({ error: "Only caregivers can upload certifications" });
         }
 
+        // Parse certificate names if provided (can be a JSON array string or array)
+        let certificateNames = [];
+        if (req.body.certificateNames) {
+            try {
+                certificateNames = typeof req.body.certificateNames === 'string' 
+                    ? JSON.parse(req.body.certificateNames) 
+                    : req.body.certificateNames;
+            } catch (e) {
+                // If parsing fails, treat as single name for all files
+                certificateNames = [req.body.certificateNames];
+            }
+        }
+
         const uploadedFiles = [];
 
-        for (const file of req.files) {
+        for (let i = 0; i < req.files.length; i++) {
+            const file = req.files[i];
             // Calculate file hash
             const fileHash = await calculateFileHash(file.path);
 
@@ -206,10 +220,14 @@ export async function uploadCaregiverCertification(req, res) {
                 accessLevel: "caregiver"
             });
 
+            // Get certificate name for this file (use index or default to null)
+            const certName = certificateNames[i] || null;
+
             // Create caregiver certification record
             const certification = await CaregiverCertification.create({
                 caregiverId: caregiverProfile.id,
-                certificateUrl: secureFile.id
+                certificateUrl: secureFile.id,
+                certificateName: certName
             });
 
             // Update secure file with entity ID
@@ -218,6 +236,7 @@ export async function uploadCaregiverCertification(req, res) {
             uploadedFiles.push({
                 fileId: secureFile.id,
                 certificationId: certification.id,
+                certificateName: certName,
                 originalName: file.originalname,
                 imageUrl: `/files/${secureFile.id}`
             });
@@ -660,5 +679,119 @@ export async function listUserFiles(req, res) {
     } catch (err) {
         logger.error({ msg: "List files error", error: err?.message, stack: err?.stack });
         return res.status(500).json({ error: "Server error" });
+    }
+}
+
+/**
+ * Update caregiver certification (name)
+ * @route PUT /files/certifications/:certificationId
+ * @access Private (Caregiver only - owner)
+ */
+export async function updateCaregiverCertification(req, res) {
+    try {
+        const { certificationId } = req.params;
+        const { certificateName } = req.body;
+
+        // Get caregiver profile
+        const caregiverProfile = await CaregiverProfile.findOne({
+            where: { userId: req.user.id }
+        });
+
+        if (!caregiverProfile) {
+            return res.status(403).json({ error: "Access denied. Caregiver role required." });
+        }
+
+        // Find the certification
+        const certification = await CaregiverCertification.findByPk(certificationId);
+
+        if (!certification) {
+            return res.status(404).json({ error: "Certification not found" });
+        }
+
+        // Check ownership
+        if (certification.caregiverId !== caregiverProfile.id) {
+            return res.status(403).json({ error: "Not authorized to update this certification" });
+        }
+
+        // Update the certification name
+        await certification.update({ certificateName });
+
+        return res.json({
+            message: "Certification updated successfully",
+            certification: {
+                id: certification.id,
+                certificateName: certification.certificateName,
+                certificateUrl: certification.certificateUrl,
+                certificateApiUrl: generateFileApiUrl(certification.certificateUrl),
+                isVerified: certification.isVerified,
+                verificationStatus: certification.verificationStatus,
+                badgeType: certification.badgeType,
+                uploadedAt: certification.uploadedAt,
+                updatedAt: certification.updatedAt
+            }
+        });
+    } catch (err) {
+        logger.error({ msg: "Update certification error", error: err?.message, stack: err?.stack });
+        const resp = { error: "Server error" };
+        if (process.env.NODE_ENV !== "production") resp.details = err?.message;
+        return res.status(500).json(resp);
+    }
+}
+
+/**
+ * Delete caregiver certification
+ * @route DELETE /files/certifications/:certificationId
+ * @access Private (Caregiver only - owner)
+ */
+export async function deleteCaregiverCertification(req, res) {
+    try {
+        const { certificationId } = req.params;
+
+        // Get caregiver profile
+        const caregiverProfile = await CaregiverProfile.findOne({
+            where: { userId: req.user.id }
+        });
+
+        if (!caregiverProfile) {
+            return res.status(403).json({ error: "Access denied. Caregiver role required." });
+        }
+
+        // Find the certification
+        const certification = await CaregiverCertification.findByPk(certificationId);
+
+        if (!certification) {
+            return res.status(404).json({ error: "Certification not found" });
+        }
+
+        // Check ownership
+        if (certification.caregiverId !== caregiverProfile.id) {
+            return res.status(403).json({ error: "Not authorized to delete this certification" });
+        }
+
+        // Get the associated secure file
+        const secureFile = await SecureFile.findOne({
+            where: { id: certification.certificateUrl, isActive: true }
+        });
+
+        // Delete the certification record
+        await certification.destroy();
+
+        // Soft delete and remove the actual file if it exists
+        if (secureFile) {
+            await secureFile.update({ isActive: false, deletedAt: new Date() });
+            const filePath = getSecureFilePath(secureFile.storedName, secureFile.fileCategory);
+            if (filePath) {
+                await deleteFile(filePath);
+            }
+        }
+
+        return res.json({
+            message: "Certification deleted successfully"
+        });
+    } catch (err) {
+        logger.error({ msg: "Delete certification error", error: err?.message, stack: err?.stack });
+        const resp = { error: "Server error" };
+        if (process.env.NODE_ENV !== "production") resp.details = err?.message;
+        return res.status(500).json(resp);
     }
 }
