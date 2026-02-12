@@ -20,6 +20,7 @@ import childrenRoutes from "./routes/children.js";
 import childCaregiverAssignmentRoutes from "./routes/childCaregiverAssignments.js";
 import adminRoutes from "./routes/admin.js";
 import messageRoutes from "./routes/messages.js";
+import attendanceRoutes from "./routes/attendance.js";
 import staticRouter from "./routes/staticRouter.js";
 import swaggerUi from "swagger-ui-express";
 import swaggerSpec from "./docs/swagger.js";
@@ -94,6 +95,7 @@ app.use("/children", childrenRoutes);
 app.use("/assignments", childCaregiverAssignmentRoutes);
 app.use("/admin", adminRoutes);
 app.use("/messages", messageRoutes);
+app.use("/attendance", attendanceRoutes);
 app.use("/", staticRouter);
 
 

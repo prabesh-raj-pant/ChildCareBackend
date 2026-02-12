@@ -35,6 +35,12 @@ import {
     // Dashboard
     getDashboardStats
 } from "../controllers/admin.js";
+import {
+    adminGetAllAttendance,
+    adminGetAttendanceByDate,
+    adminGetAttendanceStats,
+    adminDeleteAttendance
+} from "../controllers/attendance.js";
 import { restrictToLoggedinUserOnly } from "../middlewares/auth.js";
 
 const router = express.Router();
@@ -805,5 +811,127 @@ router.put("/certifications/:id/reject", validate(rejectCertificationSchema), re
  *         description: Certification not found
  */
 router.put("/certifications/:id/revoke", validate(revokeCertificationSchema), revokeCertificationBadge);
+
+// ==================== Attendance Management Routes ====================
+
+/**
+ * @swagger
+ * /admin/attendance/stats:
+ *   get:
+ *     summary: Get attendance statistics
+ *     tags: [Admin - Attendance]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: startDate
+ *         schema:
+ *           type: string
+ *           format: date
+ *       - in: query
+ *         name: endDate
+ *         schema:
+ *           type: string
+ *           format: date
+ *     responses:
+ *       200:
+ *         description: Attendance statistics retrieved
+ */
+router.get("/attendance/stats", adminGetAttendanceStats);
+
+/**
+ * @swagger
+ * /admin/attendance/date/{date}:
+ *   get:
+ *     summary: Get attendance for a specific date (all children)
+ *     tags: [Admin - Attendance]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: date
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: date
+ *         description: Date in YYYY-MM-DD format
+ *     responses:
+ *       200:
+ *         description: Attendance for date retrieved
+ */
+router.get("/attendance/date/:date", adminGetAttendanceByDate);
+
+/**
+ * @swagger
+ * /admin/attendance:
+ *   get:
+ *     summary: Get all attendance records (all children, all time)
+ *     tags: [Admin - Attendance]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: startDate
+ *         schema:
+ *           type: string
+ *           format: date
+ *       - in: query
+ *         name: endDate
+ *         schema:
+ *           type: string
+ *           format: date
+ *       - in: query
+ *         name: caregiverId
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *       - in: query
+ *         name: childId
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *       - in: query
+ *         name: status
+ *         schema:
+ *           type: string
+ *           enum: [present, absent, late, excused, half-day]
+ *       - in: query
+ *         name: page
+ *         schema:
+ *           type: integer
+ *           default: 1
+ *       - in: query
+ *         name: limit
+ *         schema:
+ *           type: integer
+ *           default: 50
+ *     responses:
+ *       200:
+ *         description: All attendance records retrieved
+ */
+router.get("/attendance", adminGetAllAttendance);
+
+/**
+ * @swagger
+ * /admin/attendance/{id}:
+ *   delete:
+ *     summary: Delete an attendance record
+ *     tags: [Admin - Attendance]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *     responses:
+ *       200:
+ *         description: Attendance record deleted
+ *       404:
+ *         description: Attendance record not found
+ */
+router.delete("/attendance/:id", adminDeleteAttendance);
 
 export default router;

@@ -15,6 +15,7 @@ import ChildCaregiverAssignment from "./childCaregiverAssignment.js";
 import ActivityLog from "./activityLog.js";
 import Conversation from "./conversation.js";
 import Message from "./message.js";
+import Attendance from "./attendance.js";
 
 export {
     User,
@@ -30,7 +31,8 @@ export {
     ChildCaregiverAssignment,
     ActivityLog,
     Conversation,
-    Message
+    Message,
+    Attendance
 };
 
 export default {
@@ -47,5 +49,6 @@ export default {
     ChildCaregiverAssignment,
     ActivityLog,
     Conversation,
-    Message
+    Message,
+    Attendance
 };

@@ -33,9 +33,9 @@ Base URL: `http://localhost:8000`
     - [DELETE `/auth/parent/biometric/revoke-all` or `/auth/caregiver/biometric/revoke-all`](#delete-authparentbiometricrevoke-all-or-authcaregiverbiometricrevoke-all)
   - [Profile](#profile)
     - [GET `/profile/parent`](#get-profileparent)
+    - [GET `/profile/caregiver/:caregiverId/parent-view`](#get-profilecaregivercaregiveridparent-view)
     - [GET `/profile/me`](#get-profileme)
     - [PUT `/profile/me`](#put-profileme)
-    - [GET `/profile/caregiver/:caregiverId/parent-view`](#get-profilecaregiveridparent-view)
   - [Children](#children)
     - [GET `/children`](#get-children)
     - [GET `/children/:id`](#get-childrenid)
@@ -68,6 +68,17 @@ Base URL: `http://localhost:8000`
   - [Activity Log Database Schema](#activity-log-database-schema)
     - [activity\_logs Table](#activity_logs-table)
     - [child\_caregiver\_assignments Table](#child_caregiver_assignments-table)
+  - [Daily Attendance](#daily-attendance)
+    - [GET `/attendance/statuses`](#get-attendancestatuses)
+    - [GET `/attendance/date/:date`](#get-attendancedatedate)
+    - [POST `/attendance`](#post-attendance)
+    - [POST `/attendance/bulk`](#post-attendancebulk)
+    - [PUT `/attendance/:id`](#put-attendanceid)
+    - [DELETE `/attendance/:id`](#delete-attendanceid)
+    - [GET `/attendance/child/:childId`](#get-attendancechildchildid)
+    - [GET `/attendance/report`](#get-attendancereport)
+  - [Attendance Database Schema](#attendance-database-schema)
+    - [attendance Table](#attendance-table)
   - [Child-Caregiver Assignments (Admin)](#child-caregiver-assignments-admin)
     - [Get All Assignments](#get-all-assignments)
       - [GET `/assignments`](#get-assignments)
@@ -143,12 +154,20 @@ Base URL: `http://localhost:8000`
         - [PUT `/admin/certifications/:id/reject`](#put-admincertificationsidreject)
       - [Admin Revoke Certification Badge](#admin-revoke-certification-badge)
         - [PUT `/admin/certifications/:id/revoke`](#put-admincertificationsidrevoke)
+    - [Admin Attendance Management](#admin-attendance-management)
+      - [Admin Get Attendance Stats](#admin-get-attendance-stats)
+        - [GET `/admin/attendance/stats`](#get-adminattendancestats)
+      - [Admin Get Attendance by Date](#admin-get-attendance-by-date)
+        - [GET `/admin/attendance/date/:date`](#get-adminattendancedatedate)
+      - [Admin Get All Attendance](#admin-get-all-attendance)
+        - [GET `/admin/attendance`](#get-adminattendance)
+      - [Admin Delete Attendance](#admin-delete-attendance)
+        - [DELETE `/admin/attendance/:id`](#delete-adminattendanceid)
   - [Live Messaging](#live-messaging)
     - [REST API Endpoints](#rest-api-endpoints)
       - [GET `/messages/conversations`](#get-messagesconversations)
       - [POST `/messages/conversations`](#post-messagesconversations)
       - [GET `/messages/conversations/:conversationId`](#get-messagesconversationsconversationid)
-      - [POST `/messages/conversations/:conversationId`](#post-messagesconversationsconversationid)
       - [PUT `/messages/:messageId/read`](#put-messagesmessageidread)
       - [PUT `/messages/conversations/:conversationId/read`](#put-messagesconversationsconversationidread)
     - [Socket.IO Real-Time Events](#socketio-real-time-events)
@@ -161,8 +180,6 @@ Base URL: `http://localhost:8000`
         - [`mark_read`](#mark_read)
       - [Server → Client Events](#server--client-events)
         - [`new_message`](#new_message)
-        - [`notification`](#notification)
-        - [`typing_start` / `typing_stop`](#typing_start--typing_stop)
         - [`message_read`](#message_read)
         - [`conversation_read`](#conversation_read)
         - [`error_message`](#error_message)
@@ -2968,6 +2985,460 @@ This table is used by admins to assign children to caregivers:
 
 ---
 
+## Daily Attendance
+
+Caregivers can mark daily attendance for children assigned to them. Parents can view their children's attendance history.
+
+---
+
+### GET `/attendance/statuses`
+
+Get available attendance status options for dropdown.
+
+**Authentication:** Required (Any authenticated user)
+
+**Response:**
+
+```json
+{
+  "message": "Attendance statuses retrieved successfully",
+  "statuses": [
+    { "value": "present", "label": "Present", "description": "Child is present for the day" },
+    { "value": "absent", "label": "Absent", "description": "Child is absent for the day" },
+    { "value": "late", "label": "Late", "description": "Child arrived late" },
+    { "value": "excused", "label": "Excused", "description": "Child has an excused absence" },
+    { "value": "half-day", "label": "Half Day", "description": "Child attended for half day" }
+  ]
+}
+```
+
+---
+
+### GET `/attendance/date/:date`
+
+Get attendance records for all assigned children on a specific date. Shows which children have attendance marked and which are pending.
+
+**Authentication:** Required (Caregiver only)
+
+**Path Parameters:**
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| date | string | Date in YYYY-MM-DD format |
+
+**Response:**
+
+```json
+{
+  "message": "Attendance retrieved successfully",
+  "date": "2026-02-12",
+  "summary": {
+    "total": 5,
+    "marked": 4,
+    "unmarked": 1,
+    "present": 3,
+    "absent": 0,
+    "late": 1,
+    "excused": 0,
+    "halfDay": 0
+  },
+  "children": [
+    {
+      "childId": "uuid",
+      "fullName": "Emma Johnson",
+      "dob": "2020-05-15",
+      "gender": "Female",
+      "gradeClass": "Pre-K",
+      "photoUrl": "uuid",
+      "photoApiUrl": "/files/uuid",
+      "attendance": {
+        "id": "uuid",
+        "status": "present",
+        "checkInTime": "08:30:00",
+        "checkOutTime": null,
+        "notes": "Arrived on time",
+        "markedAt": "2026-02-12T08:30:00.000Z"
+      },
+      "isMarked": true
+    },
+    {
+      "childId": "uuid",
+      "fullName": "Liam Smith",
+      "dob": "2021-03-20",
+      "gender": "Male",
+      "gradeClass": "Toddler",
+      "photoUrl": null,
+      "photoApiUrl": null,
+      "attendance": null,
+      "isMarked": false
+    }
+  ]
+}
+```
+
+---
+
+### POST `/attendance`
+
+Mark attendance for a single child on a specific date.
+
+**Authentication:** Required (Caregiver only)
+
+**Request Body:**
+
+```json
+{
+  "childId": "uuid",
+  "date": "2026-02-12",
+  "status": "present",
+  "checkInTime": "08:30",
+  "checkOutTime": null,
+  "notes": "Arrived on time"
+}
+```
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| childId | UUID | Yes | ID of the child |
+| date | string | Yes | Date in YYYY-MM-DD format |
+| status | string | No | present, absent, late, excused, half-day (default: present) |
+| checkInTime | string | No | Time in HH:MM or HH:MM:SS format |
+| checkOutTime | string | No | Time in HH:MM or HH:MM:SS format |
+| notes | string | No | Additional notes (max 1000 chars) |
+
+**Response (201 Created):**
+
+```json
+{
+  "message": "Attendance marked successfully",
+  "attendance": {
+    "id": "uuid",
+    "childId": "uuid",
+    "caregiverId": "uuid",
+    "date": "2026-02-12",
+    "status": "present",
+    "checkInTime": "08:30:00",
+    "checkOutTime": null,
+    "notes": "Arrived on time",
+    "createdAt": "2026-02-12T08:30:00.000Z",
+    "updatedAt": "2026-02-12T08:30:00.000Z",
+    "child": {
+      "id": "uuid",
+      "fullName": "Emma Johnson",
+      "dob": "2020-05-15",
+      "gender": "Female",
+      "gradeClass": "Pre-K",
+      "photoUrl": "uuid"
+    },
+    "caregiver": {
+      "id": "uuid",
+      "user": {
+        "id": "uuid",
+        "firstName": "Sarah",
+        "lastName": "Williams"
+      }
+    }
+  }
+}
+```
+
+**Error Responses:**
+
+- `403 Forbidden` - Child not assigned to caregiver
+- `409 Conflict` - Attendance already marked for this child on this date
+
+---
+
+### POST `/attendance/bulk`
+
+Mark attendance for multiple children at once on the same date.
+
+**Authentication:** Required (Caregiver only)
+
+**Request Body:**
+
+```json
+{
+  "date": "2026-02-12",
+  "attendanceRecords": [
+    {
+      "childId": "uuid1",
+      "status": "present",
+      "checkInTime": "08:30",
+      "notes": "On time"
+    },
+    {
+      "childId": "uuid2",
+      "status": "late",
+      "checkInTime": "09:15",
+      "notes": "Traffic delay"
+    },
+    {
+      "childId": "uuid3",
+      "status": "absent",
+      "notes": "Parent called - sick"
+    }
+  ]
+}
+```
+
+**Response (201 Created):**
+
+```json
+{
+  "message": "Bulk attendance marked successfully",
+  "created": 3,
+  "skipped": 0,
+  "skippedChildIds": []
+}
+```
+
+**Note:** If attendance already exists for some children on that date, those records are skipped (not updated). Use PUT to update existing records.
+
+---
+
+### PUT `/attendance/:id`
+
+Update an existing attendance record.
+
+**Authentication:** Required (Caregiver only)
+
+**Path Parameters:**
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| id | UUID | Attendance record ID |
+
+**Request Body:**
+
+```json
+{
+  "status": "present",
+  "checkInTime": "08:30",
+  "checkOutTime": "17:00",
+  "notes": "Updated notes"
+}
+```
+
+All fields are optional. Only provided fields will be updated.
+
+**Response:**
+
+```json
+{
+  "message": "Attendance updated successfully",
+  "attendance": {
+    "id": "uuid",
+    "childId": "uuid",
+    "caregiverId": "uuid",
+    "date": "2026-02-12",
+    "status": "present",
+    "checkInTime": "08:30:00",
+    "checkOutTime": "17:00:00",
+    "notes": "Updated notes",
+    "createdAt": "2026-02-12T08:30:00.000Z",
+    "updatedAt": "2026-02-12T17:00:00.000Z",
+    "child": { ... },
+    "caregiver": { ... }
+  }
+}
+```
+
+---
+
+### DELETE `/attendance/:id`
+
+Delete an attendance record.
+
+**Authentication:** Required (Caregiver only)
+
+**Path Parameters:**
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| id | UUID | Attendance record ID |
+
+**Response:**
+
+```json
+{
+  "message": "Attendance record deleted successfully"
+}
+```
+
+---
+
+### GET `/attendance/child/:childId`
+
+Get attendance history for a specific child.
+
+**Authentication:** Required (Caregiver who has the child assigned, or Parent who owns the child)
+
+**Path Parameters:**
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| childId | UUID | Child ID |
+
+**Query Parameters:**
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| startDate | string | Filter from date (YYYY-MM-DD) |
+| endDate | string | Filter to date (YYYY-MM-DD) |
+| page | number | Page number (default: 1) |
+| limit | number | Records per page (default: 30) |
+
+**Response:**
+
+```json
+{
+  "message": "Attendance history retrieved successfully",
+  "childId": "uuid",
+  "count": 25,
+  "page": 1,
+  "totalPages": 1,
+  "summary": {
+    "total": 25,
+    "present": 20,
+    "absent": 2,
+    "late": 2,
+    "excused": 1,
+    "halfDay": 0
+  },
+  "attendance": [
+    {
+      "id": "uuid",
+      "childId": "uuid",
+      "caregiverId": "uuid",
+      "date": "2026-02-12",
+      "status": "present",
+      "checkInTime": "08:30:00",
+      "checkOutTime": "17:00:00",
+      "notes": null,
+      "createdAt": "2026-02-12T08:30:00.000Z",
+      "updatedAt": "2026-02-12T17:00:00.000Z",
+      "child": {
+        "id": "uuid",
+        "fullName": "Emma Johnson",
+        "photoUrl": "uuid"
+      },
+      "caregiver": {
+        "id": "uuid",
+        "user": {
+          "id": "uuid",
+          "firstName": "Sarah",
+          "lastName": "Williams"
+        }
+      }
+    }
+  ]
+}
+```
+
+---
+
+### GET `/attendance/report`
+
+Get attendance report across all children and caregivers. (Admin only)
+
+**Authentication:** Required (Admin only)
+
+**Query Parameters:**
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| startDate | string | Filter from date (YYYY-MM-DD) |
+| endDate | string | Filter to date (YYYY-MM-DD) |
+| caregiverId | UUID | Filter by caregiver |
+| childId | UUID | Filter by child |
+| page | number | Page number (default: 1) |
+| limit | number | Records per page (default: 50) |
+
+**Response:**
+
+```json
+{
+  "message": "Attendance report retrieved successfully",
+  "count": 150,
+  "page": 1,
+  "totalPages": 3,
+  "summary": {
+    "total": 150,
+    "present": 130,
+    "absent": 10,
+    "late": 5,
+    "excused": 3,
+    "halfDay": 2
+  },
+  "attendance": [
+    {
+      "id": "uuid",
+      "childId": "uuid",
+      "caregiverId": "uuid",
+      "date": "2026-02-12",
+      "status": "present",
+      "checkInTime": "08:30:00",
+      "checkOutTime": "17:00:00",
+      "notes": null,
+      "child": {
+        "id": "uuid",
+        "fullName": "Emma Johnson",
+        "dob": "2020-05-15",
+        "gender": "Female",
+        "gradeClass": "Pre-K",
+        "parent": {
+          "user": {
+            "id": "uuid",
+            "firstName": "John",
+            "lastName": "Johnson",
+            "email": "john@example.com",
+            "phoneNumber": "+1234567890"
+          }
+        }
+      },
+      "caregiver": {
+        "id": "uuid",
+        "user": {
+          "id": "uuid",
+          "firstName": "Sarah",
+          "lastName": "Williams",
+          "email": "sarah@example.com"
+        }
+      }
+    }
+  ]
+}
+```
+
+---
+
+## Attendance Database Schema
+
+### attendance Table
+
+| Column | Type | Description |
+|--------|------|-------------|
+| id | UUID | Primary key |
+| childId | UUID | Foreign key to children table |
+| caregiverId | UUID | Foreign key to caregiver_profiles table |
+| date | DATE | Date of attendance |
+| status | ENUM | present, absent, late, excused, half-day |
+| checkInTime | TIME | Time when child checked in |
+| checkOutTime | TIME | Time when child checked out |
+| notes | TEXT | Additional notes |
+| createdAt | TIMESTAMP | Record creation time |
+| updatedAt | TIMESTAMP | Record update time |
+
+**Indexes:**
+- `idx_attendance_child_id` - Fast lookup by child
+- `idx_attendance_caregiver_id` - Fast lookup by caregiver
+- `idx_attendance_date` - Fast lookup by date
+- `idx_attendance_child_date` - Composite index for child + date queries
+- `unique_child_date_attendance` - Ensures one attendance record per child per date
+
+---
+
 ## Child-Caregiver Assignments (Admin)
 
 Admin-only endpoints for managing child-caregiver assignments. These endpoints allow administrators to assign children to caregivers for care.
@@ -4549,6 +5020,253 @@ Revoke a previously verified certification badge. The certification status will 
 ```json
 {
   "error": "Certification not found"
+}
+```
+
+---
+
+### Admin Attendance Management
+
+Admin endpoints to view and manage attendance records for all children across the system.
+
+---
+
+#### Admin Get Attendance Stats
+
+##### GET `/admin/attendance/stats`
+
+Get attendance statistics including today's attendance overview and overall stats.
+
+**Query Parameters:**
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| startDate | string | No | Filter stats from date (YYYY-MM-DD) |
+| endDate | string | No | Filter stats to date (YYYY-MM-DD) |
+
+**Success Response (200):**
+
+```json
+{
+  "message": "Attendance statistics retrieved successfully",
+  "stats": {
+    "overall": {
+      "totalRecords": 1500,
+      "present": 1200,
+      "absent": 150,
+      "late": 100,
+      "excused": 30,
+      "halfDay": 20,
+      "uniqueChildren": 50,
+      "attendanceRate": "88.00%"
+    },
+    "today": {
+      "date": "2026-02-12",
+      "totalChildren": 50,
+      "marked": 45,
+      "unmarked": 5,
+      "present": 40,
+      "absent": 3,
+      "late": 2
+    }
+  }
+}
+```
+
+---
+
+#### Admin Get Attendance by Date
+
+##### GET `/admin/attendance/date/:date`
+
+Get attendance records for a specific date for all children in the system.
+
+**Path Parameters:**
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| date | string | Date in YYYY-MM-DD format |
+
+**Success Response (200):**
+
+```json
+{
+  "message": "Attendance for date retrieved successfully",
+  "date": "2026-02-12",
+  "summary": {
+    "total": 50,
+    "marked": 45,
+    "unmarked": 5,
+    "present": 40,
+    "absent": 3,
+    "late": 2,
+    "excused": 0,
+    "halfDay": 0
+  },
+  "children": [
+    {
+      "childId": "uuid",
+      "fullName": "Emma Johnson",
+      "dob": "2020-05-15",
+      "gender": "Female",
+      "gradeClass": "Pre-K",
+      "photoUrl": "uuid",
+      "parent": {
+        "user": {
+          "id": "uuid",
+          "firstName": "John",
+          "lastName": "Johnson",
+          "email": "john@example.com",
+          "phoneNumber": "+1234567890"
+        }
+      },
+      "attendance": {
+        "id": "uuid",
+        "status": "present",
+        "checkInTime": "08:30:00",
+        "checkOutTime": "17:00:00",
+        "notes": null,
+        "markedBy": {
+          "id": "uuid",
+          "user": {
+            "id": "uuid",
+            "firstName": "Sarah",
+            "lastName": "Williams"
+          }
+        },
+        "markedAt": "2026-02-12T08:30:00.000Z"
+      },
+      "isMarked": true
+    },
+    {
+      "childId": "uuid",
+      "fullName": "Liam Smith",
+      "dob": "2021-03-20",
+      "gender": "Male",
+      "gradeClass": "Toddler",
+      "photoUrl": null,
+      "parent": {
+        "user": {
+          "id": "uuid",
+          "firstName": "Jane",
+          "lastName": "Smith",
+          "email": "jane@example.com",
+          "phoneNumber": "+1234567891"
+        }
+      },
+      "attendance": null,
+      "isMarked": false
+    }
+  ]
+}
+```
+
+---
+
+#### Admin Get All Attendance
+
+##### GET `/admin/attendance`
+
+Get all attendance records with filtering and pagination.
+
+**Query Parameters:**
+
+| Parameter | Type | Required | Description |
+|-----------|------|----------|-------------|
+| startDate | string | No | Filter from date (YYYY-MM-DD) |
+| endDate | string | No | Filter to date (YYYY-MM-DD) |
+| caregiverId | UUID | No | Filter by caregiver |
+| childId | UUID | No | Filter by child |
+| status | string | No | Filter by status (present, absent, late, excused, half-day) |
+| page | integer | No | Page number (default: 1) |
+| limit | integer | No | Items per page (default: 50) |
+
+**Success Response (200):**
+
+```json
+{
+  "message": "All attendance records retrieved successfully",
+  "count": 1500,
+  "page": 1,
+  "totalPages": 30,
+  "summary": {
+    "total": 1500,
+    "present": 1200,
+    "absent": 150,
+    "late": 100,
+    "excused": 30,
+    "halfDay": 20
+  },
+  "attendance": [
+    {
+      "id": "uuid",
+      "childId": "uuid",
+      "caregiverId": "uuid",
+      "date": "2026-02-12",
+      "status": "present",
+      "checkInTime": "08:30:00",
+      "checkOutTime": "17:00:00",
+      "notes": null,
+      "createdAt": "2026-02-12T08:30:00.000Z",
+      "updatedAt": "2026-02-12T17:00:00.000Z",
+      "child": {
+        "id": "uuid",
+        "fullName": "Emma Johnson",
+        "dob": "2020-05-15",
+        "gender": "Female",
+        "gradeClass": "Pre-K",
+        "photoUrl": "uuid",
+        "parent": {
+          "user": {
+            "id": "uuid",
+            "firstName": "John",
+            "lastName": "Johnson",
+            "email": "john@example.com",
+            "phoneNumber": "+1234567890"
+          }
+        }
+      },
+      "caregiver": {
+        "id": "uuid",
+        "user": {
+          "id": "uuid",
+          "firstName": "Sarah",
+          "lastName": "Williams",
+          "email": "sarah@example.com"
+        }
+      }
+    }
+  ]
+}
+```
+
+---
+
+#### Admin Delete Attendance
+
+##### DELETE `/admin/attendance/:id`
+
+Delete an attendance record.
+
+**Path Parameters:**
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| id | UUID | Attendance record ID |
+
+**Success Response (200):**
+
+```json
+{
+  "message": "Attendance record deleted successfully"
+}
+```
+
+**Error Response (404):**
+
+```json
+{
+  "error": "Attendance record not found"
 }
 ```
 
