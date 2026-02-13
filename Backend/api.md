@@ -6698,6 +6698,8 @@ Upload a payment proof file (PDF or image) for a booking.
 - Allowed types: images (JPEG, PNG, WebP, GIF, BMP, TIFF, SVG) and PDF
 - Max file size: **10 MB**
 - Images are automatically compressed via `sharp`
+- Files are stored in: `secure_uploads/payment_proofs/` (not publicly accessible)
+- A `SecureFile` record is created with `fileCategory: "paymentProofs"`
 
 **Response: 200 OK**
 
