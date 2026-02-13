@@ -12,6 +12,7 @@ import ParentProfile from "../models/parentProfile.js";
 import User from "../models/user.js";
 import { generateFileApiUrl } from "./file.js";
 import { deleteFile } from "../middlewares/upload.js";
+import { createNotification } from "./notification.js";
 
 /**
  * Calculate file hash for integrity verification
@@ -198,6 +199,25 @@ export async function createActivityLog(req, res) {
         responseData.photoApiUrl = generateFileApiUrl(responseData.photoUrl);
         if (responseData.child) {
             responseData.child.photoApiUrl = generateFileApiUrl(responseData.child.photoUrl);
+        }
+
+        // Notify the parent about the new activity
+        try {
+            const childRecord = await Child.findByPk(childId, {
+                include: [{ model: ParentProfile, as: "parent" }]
+            });
+            if (childRecord?.parent?.userId) {
+                const caregiverUser = await User.findByPk(userId, { attributes: ["firstName", "lastName"] });
+                createNotification({
+                    userId: childRecord.parent.userId,
+                    type: "activity_added",
+                    title: "New Activity Logged",
+                    body: `${caregiverUser?.firstName || "Caregiver"} logged a ${activityType} activity for ${childRecord.fullName}.`,
+                    data: { activityLogId: activityLog.id, childId, activityType, childName: childRecord.fullName }
+                });
+            }
+        } catch (notifErr) {
+            logger.error({ msg: "Activity notification error", error: notifErr?.message });
         }
 
         return res.status(201).json({

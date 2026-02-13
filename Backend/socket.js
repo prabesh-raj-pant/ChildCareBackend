@@ -4,6 +4,7 @@ import { verifyAccessToken } from "./service/auth.js";
 import Conversation from "./models/conversation.js";
 import Message from "./models/message.js";
 import User from "./models/user.js";
+import { createNotification } from "./controllers/notification.js";
 
 let io = null;
 
@@ -159,6 +160,15 @@ export function initSocket(httpServer) {
                     preview,
                     senderName: `${fullMessage.sender.firstName} ${fullMessage.sender.lastName}`,
                     createdAt: fullMessage.createdAt
+                });
+
+                // Persist notification in database
+                createNotification({
+                    userId: recipientUserId,
+                    type: "new_message",
+                    title: "New Message",
+                    body: `${fullMessage.sender.firstName} ${fullMessage.sender.lastName}: ${preview}`,
+                    data: { conversationId, messageId: fullMessage.id }
                 });
             } catch (err) {
                 console.error("[socket] send_message error", err);

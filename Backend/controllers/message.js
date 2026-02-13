@@ -11,6 +11,7 @@ import CaregiverProfile from "../models/caregiverProfile.js";
 import User from "../models/user.js";
 import { getIO } from "../socket.js";
 import { deleteFile } from "../middlewares/upload.js";
+import { createNotification } from "./notification.js";
 
 // ─── helpers ───────────────────────────────────────────────────────────────────
 
@@ -276,6 +277,21 @@ export async function sendMessage(req, res) {
     const io = getIO();
     const room = `conversation:${conversationId}`;
     io.to(room).emit("new_message", responseData);
+
+    // Persist notification for the recipient
+    const recipientUserId = conversation.parentUserId === userId
+        ? conversation.caregiverUserId
+        : conversation.parentUserId;
+    const senderUser = fullMessage.sender;
+    const senderName = `${senderUser.firstName} ${senderUser.lastName}`;
+    const preview = content?.trim()?.substring(0, 100) || "📷 Photo";
+    createNotification({
+        userId: recipientUserId,
+        type: "new_message",
+        title: "New Message",
+        body: `${senderName}: ${preview}`,
+        data: { conversationId, messageId: fullMessage.id, senderName }
+    });
 
     return res.status(201).json({ message: responseData });
 }

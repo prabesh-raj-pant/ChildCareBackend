@@ -5,6 +5,7 @@ import CaregiverProfile from "../models/caregiverProfile.js";
 import User from "../models/user.js";
 import ParentProfile from "../models/parentProfile.js";
 import { Op } from "sequelize";
+import { createNotification } from "./notification.js";
 
 /**
  * Middleware to check if user has Admin role
@@ -240,6 +241,25 @@ export async function createAssignment(req, res) {
             caregiverId,
             assignedBy: adminUserId
         });
+
+        // Notify the caregiver about new child assignment
+        try {
+            const caregiverRecord = await CaregiverProfile.findByPk(caregiverId, {
+                include: [{ model: User, as: "user", attributes: ["id"] }]
+            });
+            const childRecord = await Child.findByPk(childId, { attributes: ["fullName"] });
+            if (caregiverRecord?.user?.id) {
+                createNotification({
+                    userId: caregiverRecord.user.id,
+                    type: "child_assigned",
+                    title: "New Child Assigned",
+                    body: `${childRecord?.fullName || "A child"} has been assigned to you.`,
+                    data: { assignmentId: assignment.id, childId, childName: childRecord?.fullName }
+                });
+            }
+        } catch (notifErr) {
+            logger.error({ msg: "Assignment notification error", error: notifErr?.message });
+        }
 
         return res.status(201).json({
             message: "Assignment created successfully",

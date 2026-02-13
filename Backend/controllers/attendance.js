@@ -7,6 +7,7 @@ import ParentProfile from "../models/parentProfile.js";
 import User from "../models/user.js";
 import { Op } from "sequelize";
 import { generateFileApiUrl } from "./file.js";
+import { createNotification } from "./notification.js";
 
 /**
  * Get attendance statuses available
@@ -135,6 +136,38 @@ export async function markAttendance(req, res) {
             status,
             caregiverId: caregiverProfile.id
         });
+
+        // Notify parent about check-in / check-out
+        try {
+            const childRecord = await Child.findByPk(childId, {
+                include: [{ model: ParentProfile, as: "parent" }]
+            });
+            if (childRecord?.parent?.userId) {
+                const caregiverUser = await User.findByPk(userId, { attributes: ["firstName", "lastName"] });
+                const caregiverName = `${caregiverUser?.firstName || "Caregiver"} ${caregiverUser?.lastName || ""}`.trim();
+
+                if (checkInTime) {
+                    createNotification({
+                        userId: childRecord.parent.userId,
+                        type: "child_checked_in",
+                        title: "Child Checked In",
+                        body: `${childRecord.fullName} has been checked in at ${checkInTime} by ${caregiverName}.`,
+                        data: { attendanceId: attendance.id, childId, childName: childRecord.fullName, checkInTime, date }
+                    });
+                }
+                if (checkOutTime) {
+                    createNotification({
+                        userId: childRecord.parent.userId,
+                        type: "child_checked_out",
+                        title: "Child Checked Out",
+                        body: `${childRecord.fullName} has been checked out at ${checkOutTime} by ${caregiverName}.`,
+                        data: { attendanceId: attendance.id, childId, childName: childRecord.fullName, checkOutTime, date }
+                    });
+                }
+            }
+        } catch (notifErr) {
+            logger.error({ msg: "Attendance notification error", error: notifErr?.message });
+        }
 
         return res.status(201).json({
             message: "Attendance marked successfully",
@@ -337,6 +370,38 @@ export async function updateAttendance(req, res) {
             attendanceId: id,
             caregiverId: caregiverProfile.id
         });
+
+        // Notify parent about updated check-in / check-out
+        try {
+            const childRecord = await Child.findByPk(attendance.childId, {
+                include: [{ model: ParentProfile, as: "parent" }]
+            });
+            if (childRecord?.parent?.userId) {
+                const caregiverUser = await User.findByPk(userId, { attributes: ["firstName", "lastName"] });
+                const caregiverName = `${caregiverUser?.firstName || "Caregiver"} ${caregiverUser?.lastName || ""}`.trim();
+
+                if (checkInTime !== undefined && checkInTime) {
+                    createNotification({
+                        userId: childRecord.parent.userId,
+                        type: "child_checked_in",
+                        title: "Child Checked In",
+                        body: `${childRecord.fullName} has been checked in at ${checkInTime} by ${caregiverName}.`,
+                        data: { attendanceId: id, childId: attendance.childId, childName: childRecord.fullName, checkInTime }
+                    });
+                }
+                if (checkOutTime !== undefined && checkOutTime) {
+                    createNotification({
+                        userId: childRecord.parent.userId,
+                        type: "child_checked_out",
+                        title: "Child Checked Out",
+                        body: `${childRecord.fullName} has been checked out at ${checkOutTime} by ${caregiverName}.`,
+                        data: { attendanceId: id, childId: attendance.childId, childName: childRecord.fullName, checkOutTime }
+                    });
+                }
+            }
+        } catch (notifErr) {
+            logger.error({ msg: "Attendance update notification error", error: notifErr?.message });
+        }
 
         return res.json({
             message: "Attendance updated successfully",

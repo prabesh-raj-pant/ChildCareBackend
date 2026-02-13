@@ -7,6 +7,7 @@ import {
 } from "../service/auth.js";
 import sequelize from "../connection.js";
 import { generateFileApiUrl, transformProfileWithImageUrls } from "./file.js";
+import { notifyRole } from "./notification.js";
 
 // Import models
 import User from "../models/user.js";
@@ -113,6 +114,28 @@ export async function handleParentSignup(req, res) {
 
     // Commit transaction
     await transaction.commit();
+
+    // Notify all admins about new parent registration
+    notifyRole({
+      role: "Admin",
+      type: "new_parent",
+      title: "New Parent Registered",
+      body: `${firstName} ${lastName} has registered as a new parent.`,
+      data: { userId: user.id, parentProfileId: parentProfile.id, email }
+    });
+
+    // Notify admins about new children added during signup
+    if (createdChildren.length > 0) {
+      for (const child of createdChildren) {
+        notifyRole({
+          role: "Admin",
+          type: "new_child",
+          title: "New Child Added",
+          body: `${child.fullName} has been added by parent ${firstName} ${lastName}.`,
+          data: { childId: child.id, childName: child.fullName, parentUserId: user.id }
+        });
+      }
+    }
 
     return res.status(201).json({ 
       message: "Parent registered successfully", 

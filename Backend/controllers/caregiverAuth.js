@@ -7,6 +7,7 @@ import {
 } from "../service/auth.js";
 import sequelize from "../connection.js";
 import { generateFileApiUrl, transformProfileWithImageUrls } from "./file.js";
+import { notifyRole } from "./notification.js";
 
 // Import models
 import User from "../models/user.js";
@@ -101,6 +102,26 @@ export async function handleCaregiverSignup(req, res) {
 
     // Commit transaction
     await transaction.commit();
+
+    // Notify all admins about new caregiver registration
+    notifyRole({
+      role: "Admin",
+      type: "new_caregiver",
+      title: "New Caregiver Registered",
+      body: `${firstName} ${lastName} has registered as a new caregiver.`,
+      data: { userId: user.id, caregiverProfileId: caregiverProfile.id, email }
+    });
+
+    // Notify admins about new certifications uploaded during signup
+    if (createdCertifications.length > 0) {
+      notifyRole({
+        role: "Admin",
+        type: "new_certification",
+        title: "New Certifications Uploaded",
+        body: `${firstName} ${lastName} uploaded ${createdCertifications.length} certification(s) pending review.`,
+        data: { userId: user.id, caregiverProfileId: caregiverProfile.id, count: createdCertifications.length }
+      });
+    }
 
     return res.status(201).json({ 
       message: "Caregiver registered successfully", 

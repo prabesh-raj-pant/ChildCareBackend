@@ -12,6 +12,7 @@ import ChildCaregiverAssignment from "../models/childCaregiverAssignment.js";
 import { Op } from "sequelize";
 import sequelize from "../connection.js";
 import bcrypt from "bcrypt";
+import { createNotification } from "./notification.js";
 
 /**
  * Middleware to check if user has Admin role
@@ -1070,6 +1071,17 @@ export async function verifyCertification(req, res) {
             badgeType,
             verifiedBy: req.user.id
         });
+
+        // Notify the caregiver about certification verification
+        if (certification.caregiver?.user?.id) {
+            createNotification({
+                userId: certification.caregiver.user.id,
+                type: "certification_verified",
+                title: "Certification Verified",
+                body: `Your certification has been verified and you have been awarded the "${badgeType}" badge.`,
+                data: { certificationId: id, badgeType }
+            });
+        }
 
         return res.json({
             message: "Certification verified successfully",

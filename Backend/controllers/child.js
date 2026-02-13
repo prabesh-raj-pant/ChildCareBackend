@@ -2,7 +2,9 @@ import logger from "../middlewares/logger.js";
 import Child from "../models/child.js";
 import ParentProfile from "../models/parentProfile.js";
 import PickupAuthorization from "../models/pickupAuthorization.js";
+import User from "../models/user.js";
 import { generateFileApiUrl } from "./file.js";
+import { notifyRole } from "./notification.js";
 
 /**
  * Transform child data to include image API URLs
@@ -205,6 +207,16 @@ export async function createChild(req, res) {
             childId: child.id,
             parentId: parentProfile.id,
             userId
+        });
+
+        // Notify all admins about new child
+        const parentUser = await User.findByPk(userId, { attributes: ["firstName", "lastName"] });
+        notifyRole({
+            role: "Admin",
+            type: "new_child",
+            title: "New Child Added",
+            body: `${fullName} has been added by parent ${parentUser?.firstName || ""} ${parentUser?.lastName || ""}.`,
+            data: { childId: child.id, childName: fullName, parentUserId: userId }
         });
 
         return res.status(201).json({

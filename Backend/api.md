@@ -189,6 +189,18 @@ Base URL: `http://localhost:8000`
     - [Messaging Database Schema](#messaging-database-schema)
       - [conversations Table](#conversations-table)
       - [messages Table](#messages-table)
+  - [Notifications](#notifications)
+    - [Notification Types by Role](#notification-types-by-role)
+    - [REST API Endpoints](#notification-rest-api-endpoints)
+      - [GET `/notifications`](#get-notifications)
+      - [GET `/notifications/unread-count`](#get-notificationsunread-count)
+      - [PUT `/notifications/read-all`](#put-notificationsread-all)
+      - [PUT `/notifications/:id/read`](#put-notificationsidread)
+      - [DELETE `/notifications/read`](#delete-notificationsread)
+      - [DELETE `/notifications/:id`](#delete-notificationsid)
+    - [Socket.IO Notification Event](#socketio-notification-event)
+    - [Notifications Database Schema](#notifications-database-schema)
+      - [notifications Table](#notifications-table)
   - [Error Responses](#error-responses)
     - [Standard Error Format](#standard-error-format)
     - [Common HTTP Status Codes](#common-http-status-codes)
@@ -6006,6 +6018,212 @@ socket.on("error_message", ({ error }) => {
 | readAt | TIMESTAMP | When the message was read |
 | createdAt | TIMESTAMP | Auto-managed |
 | updatedAt | TIMESTAMP | Auto-managed |
+
+---
+
+## Notifications
+
+Notifications are persisted in the database **and** pushed in real-time via Socket.IO to the user's personal room (`user:<userId>`). Every authenticated user can query, read, and delete their own notifications through the REST API below.
+
+### Notification Types by Role
+
+| Role | Type | Trigger |
+|------|------|---------|
+| **Admin** | `new_parent` | A new parent signs up |
+| **Admin** | `new_caregiver` | A new caregiver signs up |
+| **Admin** | `new_child` | A child is added (during signup or later) |
+| **Admin** | `new_certification` | A caregiver uploads certifications |
+| **Parent** | `new_message` | A caregiver sends a message |
+| **Parent** | `activity_added` | A caregiver logs an activity for the parent's child |
+| **Parent** | `child_checked_in` | Child is checked in (attendance) |
+| **Parent** | `child_checked_out` | Child is checked out (attendance) |
+| **Caregiver** | `child_assigned` | A new child is assigned by admin |
+| **Caregiver** | `new_message` | A parent sends a message |
+| **Caregiver** | `certification_verified` | Admin verifies a certification |
+
+### REST API Endpoints
+
+> **Auth:** All endpoints require `Authorization: Bearer <token>`.
+
+#### GET `/notifications`
+
+Get paginated notifications for the authenticated user.
+
+**Query Parameters:**
+
+| Param | Type | Default | Description |
+|-------|------|---------|-------------|
+| isRead | boolean | – | Filter by read status |
+| type | string | – | Filter by notification type |
+| page | integer | 1 | Page number |
+| limit | integer | 20 | Items per page |
+
+**Response: 200 OK**
+
+```json
+{
+  "message": "Notifications retrieved successfully",
+  "notifications": [
+    {
+      "id": "uuid",
+      "userId": "uuid",
+      "type": "child_checked_in",
+      "title": "Child Checked In",
+      "body": "Alice has been checked in at 08:30 by Jane Doe.",
+      "data": {
+        "attendanceId": "uuid",
+        "childId": "uuid",
+        "childName": "Alice",
+        "checkInTime": "08:30"
+      },
+      "isRead": false,
+      "readAt": null,
+      "createdAt": "2026-02-13T08:30:00.000Z",
+      "updatedAt": "2026-02-13T08:30:00.000Z"
+    }
+  ],
+  "unreadCount": 5,
+  "pagination": {
+    "total": 42,
+    "page": 1,
+    "limit": 20,
+    "totalPages": 3
+  }
+}
+```
+
+---
+
+#### GET `/notifications/unread-count`
+
+Get the number of unread notifications (useful for badge counters).
+
+**Response: 200 OK**
+
+```json
+{
+  "unreadCount": 5
+}
+```
+
+---
+
+#### PUT `/notifications/read-all`
+
+Mark **all** unread notifications as read for the authenticated user.
+
+**Response: 200 OK**
+
+```json
+{
+  "message": "All notifications marked as read",
+  "updatedCount": 5
+}
+```
+
+---
+
+#### PUT `/notifications/:id/read`
+
+Mark a single notification as read.
+
+**Response: 200 OK**
+
+```json
+{
+  "message": "Notification marked as read",
+  "notification": { "..." : "notification object" }
+}
+```
+
+**Response: 404 Not Found**
+
+```json
+{
+  "error": "Notification not found"
+}
+```
+
+---
+
+#### DELETE `/notifications/read`
+
+Delete all **read** notifications for the authenticated user.
+
+**Response: 200 OK**
+
+```json
+{
+  "message": "Read notifications deleted successfully",
+  "deletedCount": 10
+}
+```
+
+---
+
+#### DELETE `/notifications/:id`
+
+Delete a single notification.
+
+**Response: 200 OK**
+
+```json
+{
+  "message": "Notification deleted successfully",
+  "deletedId": "uuid"
+}
+```
+
+**Response: 404 Not Found**
+
+```json
+{
+  "error": "Notification not found"
+}
+```
+
+---
+
+### Socket.IO Notification Event
+
+When a notification is created, the server emits a `notification` event to the user's personal Socket.IO room (`user:<userId>`).
+
+**Event name:** `notification`
+
+```json
+{
+  "id": "uuid",
+  "type": "new_message",
+  "title": "New Message",
+  "body": "John Doe: Hey, how is Alice doing today?",
+  "data": {
+    "conversationId": "uuid",
+    "messageId": "uuid",
+    "senderName": "John Doe"
+  },
+  "isRead": false,
+  "createdAt": "2026-02-13T10:15:00.000Z"
+}
+```
+
+### Notifications Database Schema
+
+#### notifications Table
+
+| Column | Type | Description |
+|--------|------|-------------|
+| id | UUID (PK) | Auto-generated |
+| userId | UUID (FK → users) | Recipient user |
+| type | ENUM | Notification type (see table above) |
+| title | VARCHAR(255) | Short notification title |
+| body | TEXT | Detailed notification message |
+| data | JSONB | Extra payload (entity IDs, names, etc.) |
+| isRead | BOOLEAN | Default `false` |
+| readAt | TIMESTAMP | When the notification was read |
+| createdAt | TIMESTAMP | Auto-managed |
+| updatedAt | TIMESTAMP | Auto-managed |
+
+**Indexes:** `userId`, `type`, `isRead`, `(userId, isRead)`, `createdAt`
 
 ---
 

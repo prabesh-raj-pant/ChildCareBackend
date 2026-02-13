@@ -16,6 +16,7 @@ import ActivityLog from "./activityLog.js";
 import Conversation from "./conversation.js";
 import Message from "./message.js";
 import Attendance from "./attendance.js";
+import Notification from "./notification.js";
 
 export {
     User,
@@ -32,7 +33,8 @@ export {
     ActivityLog,
     Conversation,
     Message,
-    Attendance
+    Attendance,
+    Notification
 };
 
 export default {
@@ -50,5 +52,6 @@ export default {
     ActivityLog,
     Conversation,
     Message,
-    Attendance
+    Attendance,
+    Notification
 };
