@@ -17,6 +17,7 @@ import Conversation from "./conversation.js";
 import Message from "./message.js";
 import Attendance from "./attendance.js";
 import Notification from "./notification.js";
+import Booking from "./booking.js";
 
 export {
     User,
@@ -34,7 +35,8 @@ export {
     Conversation,
     Message,
     Attendance,
-    Notification
+    Notification,
+    Booking
 };
 
 export default {
@@ -53,5 +55,6 @@ export default {
     Conversation,
     Message,
     Attendance,
-    Notification
+    Notification,
+    Booking
 };

@@ -41,6 +41,14 @@ import {
     adminGetAttendanceStats,
     adminDeleteAttendance
 } from "../controllers/attendance.js";
+import {
+    adminGetAllBookings,
+    adminGetBookingById,
+    adminVerifyPayment,
+    adminRejectPayment,
+    adminGetBookingStats,
+    adminDeleteBooking
+} from "../controllers/booking.js";
 import { restrictToLoggedinUserOnly } from "../middlewares/auth.js";
 
 const router = express.Router();
@@ -933,5 +941,186 @@ router.get("/attendance", adminGetAllAttendance);
  *         description: Attendance record not found
  */
 router.delete("/attendance/:id", adminDeleteAttendance);
+
+// ==================== Booking Management Routes ====================
+
+const verifyPaymentSchema = Joi.object({
+    notes: Joi.string().max(1000).optional().allow("", null)
+});
+
+const rejectPaymentSchema = Joi.object({
+    notes: Joi.string().min(1).max(1000).required()
+});
+
+/**
+ * @swagger
+ * /admin/bookings/stats:
+ *   get:
+ *     summary: Get booking statistics
+ *     tags: [Admin - Bookings]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Booking statistics
+ */
+router.get("/bookings/stats", adminGetBookingStats);
+
+/**
+ * @swagger
+ * /admin/bookings:
+ *   get:
+ *     summary: Get all bookings with filtering and pagination
+ *     tags: [Admin - Bookings]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: status
+ *         schema:
+ *           type: string
+ *           enum: [active, cancelled, completed]
+ *       - in: query
+ *         name: paymentStatus
+ *         schema:
+ *           type: string
+ *           enum: [pending, uploaded, verified, rejected]
+ *       - in: query
+ *         name: bookingPeriod
+ *         schema:
+ *           type: string
+ *           enum: [one_day, weekly, monthly, six_months]
+ *       - in: query
+ *         name: search
+ *         schema:
+ *           type: string
+ *       - in: query
+ *         name: page
+ *         schema:
+ *           type: integer
+ *       - in: query
+ *         name: limit
+ *         schema:
+ *           type: integer
+ *     responses:
+ *       200:
+ *         description: List of bookings
+ */
+router.get("/bookings", adminGetAllBookings);
+
+/**
+ * @swagger
+ * /admin/bookings/{id}:
+ *   get:
+ *     summary: Get booking by ID with full details
+ *     tags: [Admin - Bookings]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *     responses:
+ *       200:
+ *         description: Booking details
+ *       404:
+ *         description: Booking not found
+ */
+router.get("/bookings/:id", adminGetBookingById);
+
+/**
+ * @swagger
+ * /admin/bookings/{id}/verify-payment:
+ *   put:
+ *     summary: Verify payment proof for a booking
+ *     tags: [Admin - Bookings]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *     requestBody:
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               notes:
+ *                 type: string
+ *     responses:
+ *       200:
+ *         description: Payment verified
+ *       400:
+ *         description: No payment proof uploaded or already verified
+ *       404:
+ *         description: Booking not found
+ */
+router.put("/bookings/:id/verify-payment", validate(verifyPaymentSchema), adminVerifyPayment);
+
+/**
+ * @swagger
+ * /admin/bookings/{id}/reject-payment:
+ *   put:
+ *     summary: Reject payment proof for a booking
+ *     tags: [Admin - Bookings]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - notes
+ *             properties:
+ *               notes:
+ *                 type: string
+ *     responses:
+ *       200:
+ *         description: Payment rejected
+ *       400:
+ *         description: No payment proof or notes required
+ *       404:
+ *         description: Booking not found
+ */
+router.put("/bookings/:id/reject-payment", validate(rejectPaymentSchema), adminRejectPayment);
+
+/**
+ * @swagger
+ * /admin/bookings/{id}:
+ *   delete:
+ *     summary: Delete a booking
+ *     tags: [Admin - Bookings]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *     responses:
+ *       200:
+ *         description: Booking deleted
+ *       404:
+ *         description: Booking not found
+ */
+router.delete("/bookings/:id", adminDeleteBooking);
 
 export default router;

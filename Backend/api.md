@@ -166,6 +166,19 @@ Base URL: `http://localhost:8000`
         - [GET `/admin/attendance`](#get-adminattendance)
       - [Admin Delete Attendance](#admin-delete-attendance)
         - [DELETE `/admin/attendance/:id`](#delete-adminattendanceid)
+    - [Admin Booking Management](#admin-booking-management-1)
+      - [Admin Get Booking Stats](#admin-get-booking-stats)
+        - [GET `/admin/bookings/stats`](#get-adminbookingsstats-1)
+      - [Admin Get All Bookings](#admin-get-all-bookings)
+        - [GET `/admin/bookings`](#get-adminbookings-1)
+      - [Admin Get Booking by ID](#admin-get-booking-by-id)
+        - [GET `/admin/bookings/:id`](#get-adminbookingsid-1)
+      - [Admin Verify Payment](#admin-verify-payment)
+        - [PUT `/admin/bookings/:id/verify-payment`](#put-adminbookingsidverify-payment-1)
+      - [Admin Reject Payment](#admin-reject-payment)
+        - [PUT `/admin/bookings/:id/reject-payment`](#put-adminbookingsidreject-payment-1)
+      - [Admin Delete Booking](#admin-delete-booking)
+        - [DELETE `/admin/bookings/:id`](#delete-adminbookingsid-1)
   - [Live Messaging](#live-messaging)
     - [REST API Endpoints](#rest-api-endpoints)
       - [GET `/messages/conversations`](#get-messagesconversations)
@@ -201,6 +214,23 @@ Base URL: `http://localhost:8000`
     - [Socket.IO Notification Event](#socketio-notification-event)
     - [Notifications Database Schema](#notifications-database-schema)
       - [notifications Table](#notifications-table)
+  - [Bookings (Slot Booking & Payment)](#bookings-slot-booking--payment)
+    - [Booking Lifecycle](#booking-lifecycle)
+    - [Parent Booking Endpoints](#parent-booking-endpoints)
+      - [POST `/bookings`](#post-bookings)
+      - [GET `/bookings`](#get-bookings)
+      - [GET `/bookings/:id`](#get-bookingsid)
+      - [POST `/bookings/:id/payment`](#post-bookingsidpayment)
+      - [PUT `/bookings/:id/cancel`](#put-bookingsidcancel)
+    - [Admin Booking Management](#admin-booking-management)
+      - [GET `/admin/bookings/stats`](#get-adminbookingsstats)
+      - [GET `/admin/bookings`](#get-adminbookings)
+      - [GET `/admin/bookings/:id`](#get-adminbookingsid)
+      - [PUT `/admin/bookings/:id/verify-payment`](#put-adminbookingsidverify-payment)
+      - [PUT `/admin/bookings/:id/reject-payment`](#put-adminbookingsidreject-payment)
+      - [DELETE `/admin/bookings/:id`](#delete-adminbookingsid)
+    - [Bookings Database Schema](#bookings-database-schema)
+      - [bookings Table](#bookings-table)
   - [Error Responses](#error-responses)
     - [Standard Error Format](#standard-error-format)
     - [Common HTTP Status Codes](#common-http-status-codes)
@@ -5384,6 +5414,222 @@ Delete an attendance record.
 
 ---
 
+### Admin Booking Management
+
+> **Auth:** All admin booking endpoints require `Authorization: Bearer <token>` with an **Admin** role.
+
+---
+
+#### Admin Get Booking Stats
+
+##### GET `/admin/bookings/stats`
+
+Get aggregate booking and payment statistics.
+
+**Success Response (200):**
+
+```json
+{
+  "message": "Booking statistics retrieved successfully",
+  "stats": {
+    "totalBookings": 52,
+    "activeBookings": 38,
+    "cancelledBookings": 4,
+    "payments": {
+      "pending": 5,
+      "uploaded": 8,
+      "verified": 30,
+      "rejected": 9
+    }
+  }
+}
+```
+
+---
+
+#### Admin Get All Bookings
+
+##### GET `/admin/bookings`
+
+Get all bookings with search, filter, and pagination.
+
+**Query Parameters:**
+
+| Param | Type | Default | Description |
+|-------|------|---------|-------------|
+| status | string | – | `active` \| `cancelled` \| `completed` |
+| paymentStatus | string | – | `pending` \| `uploaded` \| `verified` \| `rejected` |
+| bookingPeriod | string | – | `one_day` \| `weekly` \| `monthly` \| `six_months` |
+| childId | UUID | – | Filter by child |
+| parentId | UUID | – | Filter by parent profile |
+| search | string | – | Search by parent name, email, or phone |
+| page | integer | 1 | Page number |
+| limit | integer | 20 | Items per page |
+
+**Success Response (200):**
+
+```json
+{
+  "message": "Bookings retrieved successfully",
+  "count": 52,
+  "page": 1,
+  "totalPages": 3,
+  "bookings": [ "... same structure as parent listing ..." ]
+}
+```
+
+---
+
+#### Admin Get Booking by ID
+
+##### GET `/admin/bookings/:id`
+
+Get a single booking with full details.
+
+**Path Parameters:**
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| id | UUID | Booking ID |
+
+**Success Response (200):**
+
+```json
+{
+  "message": "Booking retrieved successfully",
+  "booking": { "... full booking with parent, child and verifier details ..." }
+}
+```
+
+**Error Response (404):**
+
+```json
+{
+  "error": "Booking not found"
+}
+```
+
+---
+
+#### Admin Verify Payment
+
+##### PUT `/admin/bookings/:id/verify-payment`
+
+Verify the payment proof for a booking. Sends a `booking_payment_verified` notification to the parent.
+
+**Path Parameters:**
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| id | UUID | Booking ID |
+
+**Request Body (optional):**
+
+```json
+{
+  "notes": "Verified via bank transfer reference TXN-12345"
+}
+```
+
+**Success Response (200):**
+
+```json
+{
+  "message": "Payment verified successfully",
+  "booking": {
+    "paymentStatus": "verified",
+    "paymentVerifiedBy": "admin-uuid",
+    "paymentVerifiedAt": "2026-03-11T09:00:00.000Z",
+    "paymentNotes": "Verified via bank transfer reference TXN-12345"
+  }
+}
+```
+
+**Error Responses:**
+
+| Status | Response |
+|--------|----------|
+| 400 | `{ "error": "No payment proof has been uploaded for this booking." }` |
+| 400 | `{ "error": "Payment is already verified." }` |
+| 404 | `{ "error": "Booking not found" }` |
+
+---
+
+#### Admin Reject Payment
+
+##### PUT `/admin/bookings/:id/reject-payment`
+
+Reject the payment proof. Notes are **required**. Sends a `booking_payment_rejected` notification to the parent.
+
+**Path Parameters:**
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| id | UUID | Booking ID |
+
+**Request Body:**
+
+```json
+{
+  "notes": "The uploaded receipt does not match the expected amount."
+}
+```
+
+**Success Response (200):**
+
+```json
+{
+  "message": "Payment rejected",
+  "booking": {
+    "paymentStatus": "rejected",
+    "paymentVerifiedBy": "admin-uuid",
+    "paymentVerifiedAt": "2026-03-11T09:30:00.000Z",
+    "paymentNotes": "The uploaded receipt does not match the expected amount."
+  }
+}
+```
+
+**Error Responses:**
+
+| Status | Response |
+|--------|----------|
+| 400 | `{ "error": "No payment proof has been uploaded for this booking." }` |
+| 400 | `{ "error": "Rejection notes are required." }` |
+| 404 | `{ "error": "Booking not found" }` |
+
+---
+
+#### Admin Delete Booking
+
+##### DELETE `/admin/bookings/:id`
+
+Permanently delete a booking.
+
+**Path Parameters:**
+
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| id | UUID | Booking ID |
+
+**Success Response (200):**
+
+```json
+{
+  "message": "Booking deleted successfully",
+  "deletedId": "uuid"
+}
+```
+
+**Error Response (404):**
+
+```json
+{
+  "error": "Booking not found"
+}
+```
+
+---
+
 ## Live Messaging
 
 Real-time messaging between caregivers and parents of the children they are assigned to. A conversation is scoped to a single child-caregiver assignment — one conversation per assignment.
@@ -6040,6 +6286,9 @@ Notifications are persisted in the database **and** pushed in real-time via Sock
 | **Caregiver** | `child_assigned` | A new child is assigned by admin |
 | **Caregiver** | `new_message` | A parent sends a message |
 | **Caregiver** | `certification_verified` | Admin verifies a certification |
+| **Admin** | `new_booking` | A parent creates a booking or uploads payment proof |
+| **Parent** | `booking_payment_verified` | Admin verifies payment for a booking |
+| **Parent** | `booking_payment_rejected` | Admin rejects payment for a booking |
 
 ### REST API Endpoints
 
@@ -6224,6 +6473,545 @@ When a notification is created, the server emits a `notification` event to the u
 | updatedAt | TIMESTAMP | Auto-managed |
 
 **Indexes:** `userId`, `type`, `isRead`, `(userId, isRead)`, `createdAt`
+
+---
+
+## Bookings (Slot Booking & Payment)
+
+Parents can book care slots for their children. Each booking captures the schedule, optional enrichment activity flag, and a payment proof that an admin must verify or reject.
+
+**Key points:**
+
+- Parent information (name, email, phone) is **auto-filled** from the logged-in user at booking time.
+- **Pricing is auto-calculated** by the server based on the booking period, hours, and enrichment activity selection.
+- After creating a booking the parent must upload a payment proof (PDF or image).
+- Admins verify or reject the payment proof.
+- Real-time notifications are sent via Socket.IO whenever a booking is created, a payment proof is uploaded, verified, or rejected.
+
+### Pricing Table (NPR)
+
+| Booking Period | Minimum Price (≤ 3 hrs) | Additional Rate / hr (> 3 hrs) | Full Day (12 hrs) |
+|----------------|-------------------------|--------------------------------|-------------------|
+| `one_day`      | NPR 300                 | NPR 22.22                      | NPR 500           |
+| `weekly`       | NPR 1,800               | NPR 77.78                      | NPR 2,500         |
+| `monthly`      | NPR 7,200               | NPR 33.33                      | NPR 7,500         |
+| `six_months`   | NPR 30,000              | NPR 444.44                     | NPR 34,000        |
+
+**Enrichment Activity:** NPR 1,500 (flat fee, added to total if selected)
+
+**Calculation Logic:**
+
+```
+if hours ≤ 3:
+  basePrice = Minimum Price
+else:
+  basePrice = Minimum Price + ((hours − 3) × Additional Rate)
+
+totalPrice = basePrice + (enrichmentActivity ? 1500 : 0)
+```
+
+### Booking Lifecycle
+
+```
+Parent creates booking  →  status: active, paymentStatus: pending
+Parent uploads proof    →  paymentStatus: uploaded
+Admin verifies          →  paymentStatus: verified   (parent notified)
+  OR
+Admin rejects           →  paymentStatus: rejected   (parent notified, can re-upload)
+Parent cancels          →  status: cancelled
+```
+
+### Parent Booking Endpoints
+
+> **Auth:** All endpoints require `Authorization: Bearer <token>` with a **Parent** role.
+
+---
+
+#### POST `/bookings`
+
+Create a new booking slot for a child.
+
+**Request Body:**
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| childId | UUID | ✅ | ID of the child to book for (must belong to the parent) |
+| bookingDate | string (ISO date) | ✅ | Start date of the booking (`YYYY-MM-DD`) |
+| bookingPeriod | string | ✅ | `one_day` \| `weekly` \| `monthly` \| `six_months` |
+| startTime | string | ✅ | Start time (`HH:MM`) |
+| endTime | string | ✅ | End time (`HH:MM`) |
+| enrichmentActivity | boolean | ❌ | Default `false` – request enrichment activities |
+| notes | string | ❌ | Optional notes from the parent |
+
+> `parentName`, `parentEmail`, and `parentPhone` are **auto-filled** by the system from the logged-in parent's user record.
+
+**Response: 201 Created**
+
+```json
+{
+  "message": "Booking created successfully. Please upload payment proof.",
+  "booking": {
+    "id": "uuid",
+    "parentId": "uuid",
+    "childId": "uuid",
+    "parentName": "John Doe",
+    "parentEmail": "john@example.com",
+    "parentPhone": "+1234567890",
+    "bookingDate": "2026-03-15",
+    "bookingPeriod": "weekly",
+    "startTime": "08:00",
+    "endTime": "17:00",
+    "enrichmentActivity": true,
+    "totalHours": 9,
+    "basePrice": 2500,
+    "enrichmentPrice": 1500,
+    "totalPrice": 4000,
+    "paymentStatus": "pending",
+    "paymentProofFileId": null,
+    "paymentProofApiUrl": null,
+    "status": "active",
+    "notes": null,
+    "child": {
+      "id": "uuid",
+      "fullName": "Alice Doe",
+      "dob": "2020-05-10",
+      "gender": "female",
+      "gradeClass": "Pre-K",
+      "photoUrl": "uuid",
+      "photoApiUrl": "/files/uuid"
+    },
+    "createdAt": "2026-03-10T10:00:00.000Z",
+    "updatedAt": "2026-03-10T10:00:00.000Z"
+  }
+}
+```
+
+**Error Responses:**
+
+| Status | Condition |
+|--------|-----------|
+| 403 | Not a parent |
+| 404 | Parent profile not found |
+| 404 | Child not found or does not belong to parent |
+
+**Notifications triggered:** Admins receive a `new_booking` notification.
+
+---
+
+#### GET `/bookings`
+
+Get paginated bookings for the logged-in parent.
+
+**Query Parameters:**
+
+| Param | Type | Default | Description |
+|-------|------|---------|-------------|
+| status | string | – | `active` \| `cancelled` \| `completed` |
+| paymentStatus | string | – | `pending` \| `uploaded` \| `verified` \| `rejected` |
+| childId | UUID | – | Filter by child |
+| page | integer | 1 | Page number |
+| limit | integer | 20 | Items per page |
+
+**Response: 200 OK**
+
+```json
+{
+  "message": "Bookings retrieved successfully",
+  "bookings": [ "..." ],
+  "pagination": {
+    "total": 12,
+    "page": 1,
+    "limit": 20,
+    "totalPages": 1
+  }
+}
+```
+
+---
+
+#### GET `/bookings/:id`
+
+Get a single booking by ID. Must belong to the parent.
+
+**Response: 200 OK**
+
+```json
+{
+  "message": "Booking retrieved successfully",
+  "booking": {
+    "id": "uuid",
+    "parentId": "uuid",
+    "childId": "uuid",
+    "parentName": "John Doe",
+    "parentEmail": "john@example.com",
+    "parentPhone": "+1234567890",
+    "bookingDate": "2026-03-15",
+    "bookingPeriod": "weekly",
+    "startTime": "08:00",
+    "endTime": "17:00",
+    "enrichmentActivity": true,
+    "totalHours": 9,
+    "basePrice": 2500,
+    "enrichmentPrice": 1500,
+    "totalPrice": 4000,
+    "paymentStatus": "uploaded",
+    "paymentProofFileId": "uuid",
+    "paymentProofApiUrl": "/files/uuid",
+    "paymentVerifiedBy": null,
+    "paymentVerifiedAt": null,
+    "paymentNotes": null,
+    "status": "active",
+    "notes": null,
+    "child": {
+      "id": "uuid",
+      "fullName": "Alice Doe",
+      "dob": "2020-05-10",
+      "gender": "female",
+      "gradeClass": "Pre-K",
+      "photoUrl": "uuid",
+      "photoApiUrl": "/files/uuid"
+    },
+    "verifiedByUser": null,
+    "createdAt": "2026-03-10T10:00:00.000Z",
+    "updatedAt": "2026-03-10T12:00:00.000Z"
+  }
+}
+```
+
+**Error Responses:**
+
+| Status | Condition |
+|--------|-----------|
+| 403 | Not a parent |
+| 404 | Booking not found |
+
+---
+
+#### POST `/bookings/:id/payment`
+
+Upload a payment proof file (PDF or image) for a booking.
+
+**Request:**
+
+- Content-Type: `multipart/form-data`
+- Field name: `paymentProof`
+- Allowed types: images (JPEG, PNG, WebP, GIF, BMP, TIFF, SVG) and PDF
+- Max file size: **10 MB**
+- Images are automatically compressed via `sharp`
+
+**Response: 200 OK**
+
+```json
+{
+  "message": "Payment proof uploaded successfully. Awaiting admin verification.",
+  "booking": {
+    "id": "uuid",
+    "paymentStatus": "uploaded",
+    "paymentProofFileId": "uuid",
+    "paymentProofApiUrl": "/files/uuid",
+    "child": { "..." }
+  }
+}
+```
+
+**Error Responses:**
+
+| Status | Condition |
+|--------|-----------|
+| 400 | No file uploaded |
+| 400 | Payment already verified |
+| 403 | Not a parent |
+| 404 | Booking not found or does not belong to parent |
+
+**Notifications triggered:** Admins receive a `new_booking` notification about the uploaded proof.
+
+---
+
+#### PUT `/bookings/:id/cancel`
+
+Cancel a booking. Cannot cancel an already cancelled booking.
+
+**Response: 200 OK**
+
+```json
+{
+  "message": "Booking cancelled successfully",
+  "booking": {
+    "id": "uuid",
+    "status": "cancelled"
+  }
+}
+```
+
+**Error Responses:**
+
+| Status | Condition |
+|--------|-----------|
+| 400 | Already cancelled |
+| 403 | Not a parent |
+| 404 | Booking not found |
+
+---
+
+### Admin Booking Management
+
+> **Auth:** All endpoints require `Authorization: Bearer <token>` with an **Admin** role.
+> **Base path:** `/admin`
+
+---
+
+#### GET `/admin/bookings/stats`
+
+Get aggregate booking and payment statistics.
+
+**Response: 200 OK**
+
+```json
+{
+  "message": "Booking statistics retrieved successfully",
+  "stats": {
+    "totalBookings": 52,
+    "activeBookings": 38,
+    "cancelledBookings": 4,
+    "payments": {
+      "pending": 5,
+      "uploaded": 8,
+      "verified": 30,
+      "rejected": 9
+    }
+  }
+}
+```
+
+---
+
+#### GET `/admin/bookings`
+
+Get all bookings with search, filter, and pagination.
+
+**Query Parameters:**
+
+| Param | Type | Default | Description |
+|-------|------|---------|-------------|
+| status | string | – | `active` \| `cancelled` \| `completed` |
+| paymentStatus | string | – | `pending` \| `uploaded` \| `verified` \| `rejected` |
+| bookingPeriod | string | – | `one_day` \| `weekly` \| `monthly` \| `six_months` |
+| childId | UUID | – | Filter by child |
+| parentId | UUID | – | Filter by parent profile |
+| search | string | – | Search by parent name, email, or phone |
+| page | integer | 1 | Page number |
+| limit | integer | 20 | Items per page |
+
+**Response: 200 OK**
+
+```json
+{
+  "message": "Bookings retrieved successfully",
+  "count": 52,
+  "page": 1,
+  "totalPages": 3,
+  "bookings": [
+    {
+      "id": "uuid",
+      "parentId": "uuid",
+      "childId": "uuid",
+      "parentName": "John Doe",
+      "parentEmail": "john@example.com",
+      "parentPhone": "+1234567890",
+      "bookingDate": "2026-03-15",
+      "bookingPeriod": "weekly",
+      "startTime": "08:00",
+      "endTime": "17:00",
+      "enrichmentActivity": true,
+      "paymentStatus": "uploaded",
+      "paymentProofFileId": "uuid",
+      "paymentProofApiUrl": "/files/uuid",
+      "status": "active",
+      "notes": null,
+      "child": {
+        "id": "uuid",
+        "fullName": "Alice Doe",
+        "dob": "2020-05-10",
+        "gender": "female",
+        "gradeClass": "Pre-K",
+        "photoUrl": "uuid",
+        "photoApiUrl": "/files/uuid"
+      },
+      "parent": {
+        "id": "uuid",
+        "user": {
+          "id": "uuid",
+          "firstName": "John",
+          "lastName": "Doe",
+          "email": "john@example.com",
+          "phoneNumber": "+1234567890"
+        }
+      },
+      "verifiedByUser": null,
+      "createdAt": "2026-03-10T10:00:00.000Z",
+      "updatedAt": "2026-03-10T12:00:00.000Z"
+    }
+  ]
+}
+```
+
+---
+
+#### GET `/admin/bookings/:id`
+
+Get a single booking with full details (parent profile, child, verifier).
+
+**Response: 200 OK** – Same structure as list item above plus `verifiedByUser` details when payment has been reviewed.
+
+**Error Responses:**
+
+| Status | Condition |
+|--------|-----------|
+| 404 | Booking not found |
+
+---
+
+#### PUT `/admin/bookings/:id/verify-payment`
+
+Verify the payment proof for a booking. Notifies the parent.
+
+**Request Body (optional):**
+
+```json
+{
+  "notes": "Verified via bank transfer reference TXN-12345"
+}
+```
+
+**Response: 200 OK**
+
+```json
+{
+  "message": "Payment verified successfully",
+  "booking": {
+    "id": "uuid",
+    "paymentStatus": "verified",
+    "paymentVerifiedBy": "admin-uuid",
+    "paymentVerifiedAt": "2026-03-11T09:00:00.000Z",
+    "paymentNotes": "Verified via bank transfer reference TXN-12345",
+    "verifiedByUser": {
+      "id": "admin-uuid",
+      "firstName": "Admin",
+      "lastName": "User"
+    }
+  }
+}
+```
+
+**Error Responses:**
+
+| Status | Condition |
+|--------|-----------|
+| 400 | No payment proof uploaded |
+| 400 | Already verified |
+| 404 | Booking not found |
+
+**Notifications triggered:** Parent receives a `booking_payment_verified` notification.
+
+---
+
+#### PUT `/admin/bookings/:id/reject-payment`
+
+Reject the payment proof for a booking. Notes are **required**. Notifies the parent so they can re-upload.
+
+**Request Body:**
+
+```json
+{
+  "notes": "The uploaded receipt does not match the expected amount."
+}
+```
+
+**Response: 200 OK**
+
+```json
+{
+  "message": "Payment rejected",
+  "booking": {
+    "id": "uuid",
+    "paymentStatus": "rejected",
+    "paymentVerifiedBy": "admin-uuid",
+    "paymentVerifiedAt": "2026-03-11T09:30:00.000Z",
+    "paymentNotes": "The uploaded receipt does not match the expected amount.",
+    "verifiedByUser": {
+      "id": "admin-uuid",
+      "firstName": "Admin",
+      "lastName": "User"
+    }
+  }
+}
+```
+
+**Error Responses:**
+
+| Status | Condition |
+|--------|-----------|
+| 400 | No payment proof uploaded |
+| 400 | Rejection notes required |
+| 404 | Booking not found |
+
+**Notifications triggered:** Parent receives a `booking_payment_rejected` notification with rejection reason.
+
+---
+
+#### DELETE `/admin/bookings/:id`
+
+Permanently delete a booking.
+
+**Response: 200 OK**
+
+```json
+{
+  "message": "Booking deleted successfully",
+  "deletedId": "uuid"
+}
+```
+
+**Error Responses:**
+
+| Status | Condition |
+|--------|-----------|
+| 404 | Booking not found |
+
+---
+
+### Bookings Database Schema
+
+#### bookings Table
+
+| Column | Type | Description |
+|--------|------|-------------|
+| id | UUID (PK) | Auto-generated |
+| parentId | UUID (FK → parent_profiles) | Parent profile that made the booking |
+| childId | UUID (FK → children) | Child the booking is for |
+| parentName | VARCHAR | Auto-filled from logged-in user at booking time |
+| parentEmail | VARCHAR | Auto-filled from logged-in user at booking time |
+| parentPhone | VARCHAR | Auto-filled from logged-in user at booking time |
+| bookingDate | DATE | Start date of the booking |
+| bookingPeriod | ENUM | `one_day` \| `weekly` \| `monthly` \| `six_months` |
+| startTime | TIME | Booking start time |
+| endTime | TIME | Booking end time |
+| enrichmentActivity | BOOLEAN | Default `false` |
+| totalHours | DECIMAL(5,2) | Calculated hours between startTime and endTime |
+| basePrice | DECIMAL(10,2) | Price based on bookingPeriod and hours (NPR) |
+| enrichmentPrice | DECIMAL(10,2) | NPR 1,500 if enrichment selected, else 0 |
+| totalPrice | DECIMAL(10,2) | basePrice + enrichmentPrice (NPR) |
+| paymentStatus | ENUM | `pending` \| `uploaded` \| `verified` \| `rejected` |
+| paymentProofFileId | UUID | References secure_files.id |
+| paymentVerifiedBy | UUID (FK → users) | Admin who reviewed the payment |
+| paymentVerifiedAt | TIMESTAMP | When payment was reviewed |
+| paymentNotes | TEXT | Admin notes on verification / rejection |
+| status | ENUM | `active` \| `cancelled` \| `completed` |
+| notes | TEXT | Optional notes from parent |
+| createdAt | TIMESTAMP | Auto-managed |
+| updatedAt | TIMESTAMP | Auto-managed |
+
+**Indexes:** `parentId`, `childId`, `bookingDate`, `bookingPeriod`, `paymentStatus`, `status`, `(parentId, status)`, `(childId, bookingDate)`
 
 ---
 

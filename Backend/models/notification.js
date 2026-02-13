@@ -41,7 +41,11 @@ const Notification = sequelize.define("Notification", {
             // Caregiver notifications
             "child_assigned",
             // "new_message" is reused for caregivers too
-            "certification_verified"
+            "certification_verified",
+            // Booking notifications
+            "new_booking",
+            "booking_payment_verified",
+            "booking_payment_rejected"
         ),
         allowNull: false
     },

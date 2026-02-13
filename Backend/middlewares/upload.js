@@ -18,6 +18,7 @@ const UPLOAD_DIRS = {
     profilePhotos: path.join(UPLOAD_BASE_DIR, "profile_photos"),
     childPhotos: path.join(UPLOAD_BASE_DIR, "child_photos"),
     messagePhotos: path.join(UPLOAD_BASE_DIR, "message_photos"),
+    paymentProofs: path.join(UPLOAD_BASE_DIR, "payment_proofs"),
     general: path.join(UPLOAD_BASE_DIR, "general")
 };
 
