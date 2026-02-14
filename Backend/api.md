@@ -31,6 +31,10 @@ Base URL: `http://localhost:8000`
     - [POST `/auth/parent/biometric/disable` or `/auth/caregiver/biometric/disable`](#post-authparentbiometricdisable-or-authcaregiverbiometricdisable)
     - [GET `/auth/parent/biometric/devices` or `/auth/caregiver/biometric/devices`](#get-authparentbiometricdevices-or-authcaregiverbiometricdevices)
     - [DELETE `/auth/parent/biometric/revoke-all` or `/auth/caregiver/biometric/revoke-all`](#delete-authparentbiometricrevoke-all-or-authcaregiverbiometricrevoke-all)
+  - [Forgot Password (OTP)](#forgot-password-otp)
+    - [POST `/auth/forgot-password`](#post-authforgot-password)
+    - [POST `/auth/verify-otp`](#post-authverify-otp)
+    - [POST `/auth/reset-password`](#post-authreset-password)
   - [Profile](#profile)
     - [GET `/profile/parent`](#get-profileparent)
     - [GET `/profile/caregiver/:caregiverId/parent-view`](#get-profilecaregivercaregiveridparent-view)
@@ -1169,6 +1173,148 @@ Authorization: Bearer <access_token>
   "message": "All biometric registrations revoked successfully"
 }
 ```
+
+---
+
+## Forgot Password (OTP)
+
+Allows Parents and Caregivers to reset their password using a 6-digit OTP. No authentication required.
+
+### Flow
+
+1. **Request OTP** — Provide email + role → receive 6-digit OTP (3-minute expiry)
+2. **Verify OTP** — Confirm the OTP is valid before resetting
+3. **Reset Password** — Provide email + OTP + new password to complete the reset
+
+### Rules
+
+| Rule | Value |
+|------|-------|
+| OTP Length | 6 digits (numeric) |
+| OTP Expiry | 3 minutes |
+| Max OTPs per email per hour | 5 |
+| Eligible Roles | Parent, Caregiver |
+| New Password Min Length | 8 characters |
+
+> **Note:** OTP is sent to the user's email via EmailJS. Requires `EMAILJS_SERVICE_ID`, `EMAILJS_TEMPLATE_ID`, `EMAILJS_PUBLIC_KEY`, and `EMAILJS_PRIVATE_KEY` environment variables to be configured.
+
+---
+
+### POST `/auth/forgot-password`
+
+Request an OTP for password reset. Verifies that the email and role match an existing user.
+
+**Auth:** None (public)
+
+**Request Body:**
+
+```json
+{
+  "email": "parent@example.com",
+  "role": "Parent"
+}
+```
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| email | string | Yes | Registered email address |
+| role | string | Yes | `"Parent"` or `"Caregiver"` |
+
+**Success Response (200):**
+
+```json
+{
+  "message": "OTP has been sent to your email. It will expire in 3 minutes.",
+  "expiresAt": "2025-02-14T10:03:00.000Z"
+}
+```
+
+**Error Responses:**
+
+| Status | Error |
+|--------|-------|
+| 400 | Validation error (invalid email, missing role, etc.) |
+| 404 | `"No account found with this email and role combination."` |
+| 429 | `"Too many OTP requests. Maximum 5 OTPs per hour. Please try again later."` |
+| 500 | `"Failed to send OTP email. Please try again later."` / Server error |
+
+---
+
+### POST `/auth/verify-otp`
+
+Verify that the OTP is valid and not expired. Call this before resetting the password.
+
+**Auth:** None (public)
+
+**Request Body:**
+
+```json
+{
+  "email": "parent@example.com",
+  "otp": "482917"
+}
+```
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| email | string | Yes | Email used to request the OTP |
+| otp | string | Yes | 6-digit numeric OTP |
+
+**Success Response (200):**
+
+```json
+{
+  "message": "OTP verified successfully. You can now reset your password.",
+  "verified": true
+}
+```
+
+**Error Responses:**
+
+| Status | Error |
+|--------|-------|
+| 400 | `"Invalid or expired OTP. Please request a new one."` |
+| 500 | Server error |
+
+---
+
+### POST `/auth/reset-password`
+
+Reset the password using a valid OTP. The OTP is consumed after a successful reset.
+
+**Auth:** None (public)
+
+**Request Body:**
+
+```json
+{
+  "email": "parent@example.com",
+  "otp": "482917",
+  "newPassword": "MyNewSecurePass1!"
+}
+```
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| email | string | Yes | Email used to request the OTP |
+| otp | string | Yes | 6-digit numeric OTP |
+| newPassword | string | Yes | New password (min 8 characters) |
+
+**Success Response (200):**
+
+```json
+{
+  "message": "Password has been reset successfully. You can now login with your new password."
+}
+```
+
+**Error Responses:**
+
+| Status | Error |
+|--------|-------|
+| 400 | `"Invalid or expired OTP. Please request a new one."` |
+| 404 | `"User not found."` |
+| 500 | Server error |
 
 ---
 

@@ -23,6 +23,7 @@ import messageRoutes from "./routes/messages.js";
 import attendanceRoutes from "./routes/attendance.js";
 import notificationRoutes from "./routes/notifications.js";
 import bookingRoutes from "./routes/bookings.js";
+import forgotPasswordRoutes from "./routes/forgotPassword.js";
 import staticRouter from "./routes/staticRouter.js";
 import swaggerUi from "swagger-ui-express";
 import swaggerSpec from "./docs/swagger.js";
@@ -100,6 +101,7 @@ app.use("/messages", messageRoutes);
 app.use("/attendance", attendanceRoutes);
 app.use("/notifications", notificationRoutes);
 app.use("/bookings", bookingRoutes);
+app.use("/auth", forgotPasswordRoutes);
 app.use("/", staticRouter);
 
 

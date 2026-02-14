@@ -18,6 +18,7 @@ import Message from "./message.js";
 import Attendance from "./attendance.js";
 import Notification from "./notification.js";
 import Booking from "./booking.js";
+import OTP from "./otp.js";
 
 export {
     User,
@@ -36,7 +37,8 @@ export {
     Message,
     Attendance,
     Notification,
-    Booking
+    Booking,
+    OTP
 };
 
 export default {
