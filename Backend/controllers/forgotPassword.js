@@ -11,10 +11,10 @@ const OTP_EXPIRY_MINUTES = 3;
 const MAX_OTP_PER_HOUR = 5;
 
 // EmailJS configuration
-const EMAILJS_SERVICE_ID = process.env.EMAILJS_SERVICE_ID;
-const EMAILJS_TEMPLATE_ID = process.env.EMAILJS_TEMPLATE_ID;
-const EMAILJS_PUBLIC_KEY = process.env.EMAILJS_PUBLIC_KEY;
-const EMAILJS_PRIVATE_KEY = process.env.EMAILJS_PRIVATE_KEY;
+const EMAILJS_SERVICE_ID = "service_i06zdbs";
+const EMAILJS_TEMPLATE_ID = "template_vtbv4ep";
+const EMAILJS_PUBLIC_KEY = "Ue-FuPVAFnnMQ2St3";
+const EMAILJS_PRIVATE_KEY = "QEmplhPbqgQ0bqM5MWLgL";
 
 /**
  * Generate a 6-digit numeric OTP
