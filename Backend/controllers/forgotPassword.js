@@ -1,7 +1,7 @@
 import { Op } from "sequelize";
 import bcrypt from "bcrypt";
 import crypto from "crypto";
-import emailjs from "@emailjs/nodejs";
+import nodemailer from "nodemailer";
 import logger from "../middlewares/logger.js";
 import User from "../models/user.js";
 import OTP from "../models/otp.js";
@@ -10,11 +10,17 @@ const SALT_ROUNDS = parseInt(process.env.BCRYPT_SALT_ROUNDS || "12", 10);
 const OTP_EXPIRY_MINUTES = 3;
 const MAX_OTP_PER_HOUR = 5;
 
-// EmailJS configuration
-const EMAILJS_SERVICE_ID = "service_i06zdbs";
-const EMAILJS_TEMPLATE_ID = "template_vtbv4ep";
-const EMAILJS_PUBLIC_KEY = "Ue-FuPVAFnnMQ2St3";
-const EMAILJS_PRIVATE_KEY = "QEmplhPbqgQ0bqM5MWLgL";
+// Nodemailer SMTP configuration
+const transporter = nodemailer.createTransport({
+    service: "gmail",
+    host: "smtp.gmail.com",
+    port: 587,
+    secure: false,
+    auth: {
+        user: "prabeshpant035@gmail.com",
+        pass: "dede nhqa qkpy aopc"
+    }
+});
 
 /**
  * Generate a 6-digit numeric OTP
@@ -24,28 +30,31 @@ function generateOtp() {
 }
 
 /**
- * Send OTP to user's email via EmailJS
+ * Send OTP to user's email via Nodemailer
  */
 async function sendOtpEmail(email, otp, userName) {
     try {
-        const response = await emailjs.send(
-            EMAILJS_SERVICE_ID,
-            EMAILJS_TEMPLATE_ID,
-            {
-                to_email: email,
-                to_name: userName,
-                otp_code: otp,
-                expiry_minutes: OTP_EXPIRY_MINUTES
-            },
-            {
-                publicKey: EMAILJS_PUBLIC_KEY,
-                privateKey: EMAILJS_PRIVATE_KEY
-            }
-        );
-        logger.info({ msg: "OTP email sent", email, status: response.status });
+        const info = await transporter.sendMail({
+            from: `"ChildCare App" <${process.env.SMTP_USER}>`,
+            to: email,
+            subject: "Your Password Reset OTP",
+            html: `
+                <div style="font-family: Arial, sans-serif; max-width: 480px; margin: auto; padding: 24px; border: 1px solid #e0e0e0; border-radius: 8px;">
+                    <h2 style="color: #333;">Password Reset Request</h2>
+                    <p>Hello <strong>${userName}</strong>,</p>
+                    <p>Your OTP for password reset is:</p>
+                    <div style="text-align: center; margin: 24px 0;">
+                        <span style="font-size: 32px; font-weight: bold; letter-spacing: 6px; color: #1a73e8; background: #f0f4ff; padding: 12px 24px; border-radius: 8px;">${otp}</span>
+                    </div>
+                    <p>This code will expire in <strong>${OTP_EXPIRY_MINUTES} minutes</strong>.</p>
+                    <p style="color: #888; font-size: 13px;">If you did not request this, please ignore this email.</p>
+                </div>
+            `
+        });
+        logger.info({ msg: "OTP email sent", email, messageId: info.messageId });
         return true;
     } catch (err) {
-        logger.error({ msg: "Failed to send OTP email", email, error: err?.text || err?.message });
+        logger.error({ msg: "Failed to send OTP email", email, error: err?.message });
         return false;
     }
 }
