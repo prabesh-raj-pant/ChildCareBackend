@@ -5,7 +5,8 @@ import {
     uploadPaymentProof,
     getMyBookings,
     getBookingById,
-    cancelBooking
+    cancelBooking,
+    getMyBookingHistory
 } from "../controllers/booking.js";
 import { restrictToLoggedinUserOnly } from "../middlewares/auth.js";
 import { createUploadMiddleware, handleUploadError, compressImage } from "../middlewares/upload.js";
@@ -74,6 +75,9 @@ router.post("/", validate(createBookingSchema), createBooking);
 
 // GET    /bookings                – list my bookings (with filters)
 router.get("/", getMyBookings);
+
+// GET    /bookings/history         – booking/payment history for parent
+router.get("/history", getMyBookingHistory);
 
 // GET    /bookings/:id            – get single booking
 router.get("/:id", getBookingById);

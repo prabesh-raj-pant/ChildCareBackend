@@ -166,19 +166,19 @@ Base URL: `http://localhost:8000`
         - [GET `/admin/attendance`](#get-adminattendance)
       - [Admin Delete Attendance](#admin-delete-attendance)
         - [DELETE `/admin/attendance/:id`](#delete-adminattendanceid)
-    - [Admin Booking Management](#admin-booking-management-1)
+    - [Admin Booking Management](#admin-booking-management)
       - [Admin Get Booking Stats](#admin-get-booking-stats)
-        - [GET `/admin/bookings/stats`](#get-adminbookingsstats-1)
+        - [GET `/admin/bookings/stats`](#get-adminbookingsstats)
       - [Admin Get All Bookings](#admin-get-all-bookings)
-        - [GET `/admin/bookings`](#get-adminbookings-1)
+        - [GET `/admin/bookings`](#get-adminbookings)
       - [Admin Get Booking by ID](#admin-get-booking-by-id)
-        - [GET `/admin/bookings/:id`](#get-adminbookingsid-1)
+        - [GET `/admin/bookings/:id`](#get-adminbookingsid)
       - [Admin Verify Payment](#admin-verify-payment)
-        - [PUT `/admin/bookings/:id/verify-payment`](#put-adminbookingsidverify-payment-1)
+        - [PUT `/admin/bookings/:id/verify-payment`](#put-adminbookingsidverify-payment)
       - [Admin Reject Payment](#admin-reject-payment)
-        - [PUT `/admin/bookings/:id/reject-payment`](#put-adminbookingsidreject-payment-1)
+        - [PUT `/admin/bookings/:id/reject-payment`](#put-adminbookingsidreject-payment)
       - [Admin Delete Booking](#admin-delete-booking)
-        - [DELETE `/admin/bookings/:id`](#delete-adminbookingsid-1)
+        - [DELETE `/admin/bookings/:id`](#delete-adminbookingsid)
   - [Live Messaging](#live-messaging)
     - [REST API Endpoints](#rest-api-endpoints)
       - [GET `/messages/conversations`](#get-messagesconversations)
@@ -204,7 +204,7 @@ Base URL: `http://localhost:8000`
       - [messages Table](#messages-table)
   - [Notifications](#notifications)
     - [Notification Types by Role](#notification-types-by-role)
-    - [REST API Endpoints](#notification-rest-api-endpoints)
+    - [REST API Endpoints](#rest-api-endpoints-1)
       - [GET `/notifications`](#get-notifications)
       - [GET `/notifications/unread-count`](#get-notificationsunread-count)
       - [PUT `/notifications/read-all`](#put-notificationsread-all)
@@ -214,21 +214,25 @@ Base URL: `http://localhost:8000`
     - [Socket.IO Notification Event](#socketio-notification-event)
     - [Notifications Database Schema](#notifications-database-schema)
       - [notifications Table](#notifications-table)
-  - [Bookings (Slot Booking & Payment)](#bookings-slot-booking--payment)
+  - [Bookings (Slot Booking \& Payment)](#bookings-slot-booking--payment)
+    - [Pricing Table (NPR)](#pricing-table-npr)
     - [Booking Lifecycle](#booking-lifecycle)
     - [Parent Booking Endpoints](#parent-booking-endpoints)
       - [POST `/bookings`](#post-bookings)
       - [GET `/bookings`](#get-bookings)
+      - [GET `/bookings/history`](#get-bookingshistory)
       - [GET `/bookings/:id`](#get-bookingsid)
       - [POST `/bookings/:id/payment`](#post-bookingsidpayment)
       - [PUT `/bookings/:id/cancel`](#put-bookingsidcancel)
-    - [Admin Booking Management](#admin-booking-management)
-      - [GET `/admin/bookings/stats`](#get-adminbookingsstats)
-      - [GET `/admin/bookings`](#get-adminbookings)
-      - [GET `/admin/bookings/:id`](#get-adminbookingsid)
-      - [PUT `/admin/bookings/:id/verify-payment`](#put-adminbookingsidverify-payment)
-      - [PUT `/admin/bookings/:id/reject-payment`](#put-adminbookingsidreject-payment)
-      - [DELETE `/admin/bookings/:id`](#delete-adminbookingsid)
+    - [Admin Booking Management](#admin-booking-management-1)
+      - [GET `/admin/bookings/stats`](#get-adminbookingsstats-1)
+      - [GET `/admin/bookings/history`](#get-adminbookingshistory)
+      - [GET `/admin/bookings/payment-history`](#get-adminbookingspayment-history)
+      - [GET `/admin/bookings`](#get-adminbookings-1)
+      - [GET `/admin/bookings/:id`](#get-adminbookingsid-1)
+      - [PUT `/admin/bookings/:id/verify-payment`](#put-adminbookingsidverify-payment-1)
+      - [PUT `/admin/bookings/:id/reject-payment`](#put-adminbookingsidreject-payment-1)
+      - [DELETE `/admin/bookings/:id`](#delete-adminbookingsid-1)
     - [Bookings Database Schema](#bookings-database-schema)
       - [bookings Table](#bookings-table)
   - [Error Responses](#error-responses)
@@ -6629,6 +6633,51 @@ Get paginated bookings for the logged-in parent.
 
 ---
 
+#### GET `/bookings/history`
+
+Get booking and payment history for the logged-in parent with summary stats.
+
+**Query Parameters:**
+
+| Param | Type | Default | Description |
+|-------|------|---------|-------------|
+| status | string | – | `active` \| `cancelled` \| `completed` |
+| paymentStatus | string | – | `pending` \| `uploaded` \| `verified` \| `rejected` |
+| childId | UUID | – | Filter by child |
+| fromDate | string (ISO date) | – | Filter bookings from this date |
+| toDate | string (ISO date) | – | Filter bookings until this date |
+| page | integer | 1 | Page number |
+| limit | integer | 20 | Items per page |
+
+**Response: 200 OK**
+
+```json
+{
+  "message": "Booking history retrieved successfully",
+  "bookings": [ "... same structure as GET /bookings ..." ],
+  "summary": {
+    "totalPaidAmount": 15000,
+    "totalPendingAmount": 3500,
+    "rejectedCount": 2
+  },
+  "pagination": {
+    "total": 25,
+    "page": 1,
+    "limit": 20,
+    "totalPages": 2
+  }
+}
+```
+
+**Error Responses:**
+
+| Status | Condition |
+|--------|-----------|
+| 403 | Not a parent |
+| 404 | Parent profile not found |
+
+---
+
 #### GET `/bookings/:id`
 
 Get a single booking by ID. Must belong to the parent.
@@ -6781,6 +6830,125 @@ Get aggregate booking and payment statistics.
       "verified": 30,
       "rejected": 9
     }
+  }
+}
+```
+
+---
+
+#### GET `/admin/bookings/history`
+
+Get full booking history with comprehensive filters and summary stats.
+
+**Query Parameters:**
+
+| Param | Type | Default | Description |
+|-------|------|---------|-------------|
+| status | string | – | `active` \| `cancelled` \| `completed` |
+| paymentStatus | string | – | `pending` \| `uploaded` \| `verified` \| `rejected` |
+| bookingPeriod | string | – | `one_day` \| `weekly` \| `monthly` \| `six_months` |
+| childId | UUID | – | Filter by child |
+| parentId | UUID | – | Filter by parent profile |
+| fromDate | string (ISO date) | – | Filter bookings from this date |
+| toDate | string (ISO date) | – | Filter bookings until this date |
+| search | string | – | Search by parent name, email, or phone |
+| page | integer | 1 | Page number |
+| limit | integer | 20 | Items per page |
+
+**Response: 200 OK**
+
+```json
+{
+  "message": "Booking history retrieved successfully",
+  "bookings": [ "... full booking objects with parent, child, verifier ..." ],
+  "summary": {
+    "totalRevenue": 245000,
+    "totalBookings": 52,
+    "activeCount": 38,
+    "completedCount": 10,
+    "cancelledCount": 4
+  },
+  "pagination": {
+    "total": 52,
+    "page": 1,
+    "limit": 20,
+    "totalPages": 3
+  }
+}
+```
+
+---
+
+#### GET `/admin/bookings/payment-history`
+
+Get payment verification/rejection history. Shows only bookings with payment activity.
+
+**Query Parameters:**
+
+| Param | Type | Default | Description |
+|-------|------|---------|-------------|
+| paymentStatus | string | – | `uploaded` \| `verified` \| `rejected` (defaults to all three) |
+| verifiedBy | UUID | – | Filter by admin who verified/rejected |
+| fromDate | string (ISO date) | – | Filter by verification date from |
+| toDate | string (ISO date) | – | Filter by verification date until |
+| search | string | – | Search by parent name, email, or phone |
+| page | integer | 1 | Page number |
+| limit | integer | 20 | Items per page |
+
+**Response: 200 OK**
+
+```json
+{
+  "message": "Payment history retrieved successfully",
+  "bookings": [
+    {
+      "id": "uuid",
+      "parentName": "John Doe",
+      "parentEmail": "john@example.com",
+      "parentPhone": "+1234567890",
+      "bookingPeriod": "weekly",
+      "totalPrice": 4000,
+      "paymentStatus": "verified",
+      "paymentProofFileId": "uuid",
+      "paymentProofApiUrl": "/files/uuid",
+      "paymentVerifiedBy": "admin-uuid",
+      "paymentVerifiedAt": "2026-03-11T09:00:00.000Z",
+      "paymentNotes": "Verified via bank transfer",
+      "child": {
+        "id": "uuid",
+        "fullName": "Alice Doe",
+        "photoUrl": "uuid",
+        "photoApiUrl": "/files/uuid"
+      },
+      "parent": {
+        "id": "uuid",
+        "user": {
+          "id": "uuid",
+          "firstName": "John",
+          "lastName": "Doe",
+          "email": "john@example.com"
+        }
+      },
+      "verifiedByUser": {
+        "id": "admin-uuid",
+        "firstName": "Admin",
+        "lastName": "User",
+        "email": "admin@example.com"
+      }
+    }
+  ],
+  "summary": {
+    "totalVerifiedAmount": 215000,
+    "totalPendingAmount": 30000,
+    "verifiedCount": 30,
+    "uploadedCount": 8,
+    "rejectedCount": 9
+  },
+  "pagination": {
+    "total": 47,
+    "page": 1,
+    "limit": 20,
+    "totalPages": 3
   }
 }
 ```

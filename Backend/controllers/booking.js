@@ -789,3 +789,331 @@ export async function adminDeleteBooking(req, res) {
         return res.status(500).json(resp);
     }
 }
+
+// ─── history endpoints ─────────────────────────────────────────────────────────
+
+/**
+ * Get booking/payment history for the logged-in parent
+ * Shows completed, cancelled, and verified/rejected bookings
+ * @route GET /bookings/history
+ * @access Private (Parent only)
+ */
+export async function getMyBookingHistory(req, res) {
+    try {
+        const userId = req.user.id;
+        if (req.user.role !== "Parent") {
+            return res.status(403).json({ error: "Access denied. Parent role required." });
+        }
+
+        const { childId, paymentStatus, status, fromDate, toDate, page = 1, limit = 20 } = req.query;
+
+        const parentProfile = await ParentProfile.findOne({ where: { userId } });
+        if (!parentProfile) {
+            return res.status(404).json({ error: "Parent profile not found" });
+        }
+
+        const where = { parentId: parentProfile.id };
+
+        // Filter by status (default to non-active = history)
+        if (status) {
+            where.status = status;
+        }
+
+        // Filter by payment status
+        if (paymentStatus) {
+            where.paymentStatus = paymentStatus;
+        }
+
+        // Filter by child
+        if (childId) {
+            where.childId = childId;
+        }
+
+        // Date range filter
+        if (fromDate || toDate) {
+            where.bookingDate = {};
+            if (fromDate) where.bookingDate[Op.gte] = fromDate;
+            if (toDate) where.bookingDate[Op.lte] = toDate;
+        }
+
+        const offset = (parseInt(page) - 1) * parseInt(limit);
+
+        const { count, rows: bookings } = await Booking.findAndCountAll({
+            where,
+            include: [
+                {
+                    model: Child,
+                    as: "child",
+                    attributes: ["id", "fullName", "dob", "gender", "gradeClass", "photoUrl"]
+                },
+                {
+                    model: User,
+                    as: "verifiedByUser",
+                    attributes: ["id", "firstName", "lastName"]
+                }
+            ],
+            order: [["updatedAt", "DESC"]],
+            limit: parseInt(limit),
+            offset
+        });
+
+        // Summary stats for the parent
+        const [totalPaid, totalPending, totalRejected] = await Promise.all([
+            Booking.sum("totalPrice", { where: { parentId: parentProfile.id, paymentStatus: "verified" } }),
+            Booking.sum("totalPrice", { where: { parentId: parentProfile.id, paymentStatus: { [Op.in]: ["pending", "uploaded"] } } }),
+            Booking.count({ where: { parentId: parentProfile.id, paymentStatus: "rejected" } })
+        ]);
+
+        return res.json({
+            message: "Booking history retrieved successfully",
+            bookings: bookings.map(enrichBooking),
+            summary: {
+                totalPaidAmount: totalPaid || 0,
+                totalPendingAmount: totalPending || 0,
+                rejectedCount: totalRejected
+            },
+            pagination: {
+                total: count,
+                page: parseInt(page),
+                limit: parseInt(limit),
+                totalPages: Math.ceil(count / parseInt(limit))
+            }
+        });
+    } catch (err) {
+        logger.error({ msg: "Get booking history error", error: err?.message, userId: req.user?.id });
+        const resp = { error: "Server error" };
+        if (process.env.NODE_ENV !== "production") resp.details = err?.message;
+        return res.status(500).json(resp);
+    }
+}
+
+/**
+ * Get payment history for admin – focus on payment verifications/rejections
+ * @route GET /admin/bookings/payment-history
+ * @access Private (Admin only)
+ */
+export async function adminGetPaymentHistory(req, res) {
+    try {
+        const {
+            paymentStatus,
+            verifiedBy,
+            fromDate,
+            toDate,
+            search,
+            page = 1,
+            limit = 20
+        } = req.query;
+
+        const where = {};
+
+        // Only show bookings that have had payment activity (uploaded, verified, rejected)
+        if (paymentStatus) {
+            where.paymentStatus = paymentStatus;
+        } else {
+            // Default: show all that have had payment proof uploaded at some point
+            where.paymentStatus = { [Op.in]: ["uploaded", "verified", "rejected"] };
+        }
+
+        // Filter by admin who verified
+        if (verifiedBy) {
+            where.paymentVerifiedBy = verifiedBy;
+        }
+
+        // Date range for verification date
+        if (fromDate || toDate) {
+            where.paymentVerifiedAt = {};
+            if (fromDate) where.paymentVerifiedAt[Op.gte] = new Date(fromDate);
+            if (toDate) where.paymentVerifiedAt[Op.lte] = new Date(toDate + "T23:59:59.999Z");
+        }
+
+        // Search by parent info
+        if (search) {
+            where[Op.or] = [
+                { parentName: { [Op.iLike]: `%${search}%` } },
+                { parentEmail: { [Op.iLike]: `%${search}%` } },
+                { parentPhone: { [Op.iLike]: `%${search}%` } }
+            ];
+        }
+
+        const offset = (parseInt(page) - 1) * parseInt(limit);
+
+        const { count, rows: bookings } = await Booking.findAndCountAll({
+            where,
+            include: [
+                {
+                    model: Child,
+                    as: "child",
+                    attributes: ["id", "fullName", "photoUrl"]
+                },
+                {
+                    model: ParentProfile,
+                    as: "parent",
+                    include: [{
+                        model: User,
+                        as: "user",
+                        attributes: ["id", "firstName", "lastName", "email"]
+                    }]
+                },
+                {
+                    model: User,
+                    as: "verifiedByUser",
+                    attributes: ["id", "firstName", "lastName", "email"]
+                }
+            ],
+            order: [["paymentVerifiedAt", "DESC"], ["updatedAt", "DESC"]],
+            limit: parseInt(limit),
+            offset
+        });
+
+        // Summary stats
+        const [
+            totalVerifiedAmount,
+            totalRejectedCount,
+            totalPendingAmount,
+            verifiedCount,
+            uploadedCount
+        ] = await Promise.all([
+            Booking.sum("totalPrice", { where: { paymentStatus: "verified" } }),
+            Booking.count({ where: { paymentStatus: "rejected" } }),
+            Booking.sum("totalPrice", { where: { paymentStatus: { [Op.in]: ["pending", "uploaded"] } } }),
+            Booking.count({ where: { paymentStatus: "verified" } }),
+            Booking.count({ where: { paymentStatus: "uploaded" } })
+        ]);
+
+        return res.json({
+            message: "Payment history retrieved successfully",
+            bookings: bookings.map(enrichBooking),
+            summary: {
+                totalVerifiedAmount: totalVerifiedAmount || 0,
+                totalPendingAmount: totalPendingAmount || 0,
+                verifiedCount,
+                uploadedCount,
+                rejectedCount: totalRejectedCount
+            },
+            pagination: {
+                total: count,
+                page: parseInt(page),
+                limit: parseInt(limit),
+                totalPages: Math.ceil(count / parseInt(limit))
+            }
+        });
+    } catch (err) {
+        logger.error({ msg: "Admin payment history error", error: err?.message, stack: err?.stack });
+        const resp = { error: "Server error" };
+        if (process.env.NODE_ENV !== "production") resp.details = err?.message;
+        return res.status(500).json(resp);
+    }
+}
+
+/**
+ * Get all booking history for admin (completed, cancelled, all statuses)
+ * @route GET /admin/bookings/history
+ * @access Private (Admin only)
+ */
+export async function adminGetBookingHistory(req, res) {
+    try {
+        const {
+            status,
+            paymentStatus,
+            bookingPeriod,
+            childId,
+            parentId,
+            fromDate,
+            toDate,
+            search,
+            page = 1,
+            limit = 20
+        } = req.query;
+
+        const where = {};
+
+        if (status) where.status = status;
+        if (paymentStatus) where.paymentStatus = paymentStatus;
+        if (bookingPeriod) where.bookingPeriod = bookingPeriod;
+        if (childId) where.childId = childId;
+        if (parentId) where.parentId = parentId;
+
+        // Date range for booking date
+        if (fromDate || toDate) {
+            where.bookingDate = {};
+            if (fromDate) where.bookingDate[Op.gte] = fromDate;
+            if (toDate) where.bookingDate[Op.lte] = toDate;
+        }
+
+        if (search) {
+            where[Op.or] = [
+                { parentName: { [Op.iLike]: `%${search}%` } },
+                { parentEmail: { [Op.iLike]: `%${search}%` } },
+                { parentPhone: { [Op.iLike]: `%${search}%` } }
+            ];
+        }
+
+        const offset = (parseInt(page) - 1) * parseInt(limit);
+
+        const { count, rows: bookings } = await Booking.findAndCountAll({
+            where,
+            include: [
+                {
+                    model: Child,
+                    as: "child",
+                    attributes: ["id", "fullName", "dob", "gender", "gradeClass", "photoUrl"]
+                },
+                {
+                    model: ParentProfile,
+                    as: "parent",
+                    include: [{
+                        model: User,
+                        as: "user",
+                        attributes: ["id", "firstName", "lastName", "email", "phoneNumber"]
+                    }]
+                },
+                {
+                    model: User,
+                    as: "verifiedByUser",
+                    attributes: ["id", "firstName", "lastName"]
+                }
+            ],
+            order: [["createdAt", "DESC"]],
+            limit: parseInt(limit),
+            offset
+        });
+
+        // Summary stats
+        const [
+            totalRevenue,
+            totalBookingsCount,
+            completedCount,
+            cancelledCount,
+            activeCount
+        ] = await Promise.all([
+            Booking.sum("totalPrice", { where: { paymentStatus: "verified" } }),
+            Booking.count(),
+            Booking.count({ where: { status: "completed" } }),
+            Booking.count({ where: { status: "cancelled" } }),
+            Booking.count({ where: { status: "active" } })
+        ]);
+
+        return res.json({
+            message: "Booking history retrieved successfully",
+            bookings: bookings.map(enrichBooking),
+            summary: {
+                totalRevenue: totalRevenue || 0,
+                totalBookings: totalBookingsCount,
+                activeCount,
+                completedCount,
+                cancelledCount
+            },
+            pagination: {
+                total: count,
+                page: parseInt(page),
+                limit: parseInt(limit),
+                totalPages: Math.ceil(count / parseInt(limit))
+            }
+        });
+    } catch (err) {
+        logger.error({ msg: "Admin booking history error", error: err?.message, stack: err?.stack });
+        const resp = { error: "Server error" };
+        if (process.env.NODE_ENV !== "production") resp.details = err?.message;
+        return res.status(500).json(resp);
+    }
+}

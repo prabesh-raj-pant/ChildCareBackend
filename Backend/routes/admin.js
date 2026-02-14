@@ -47,7 +47,9 @@ import {
     adminVerifyPayment,
     adminRejectPayment,
     adminGetBookingStats,
-    adminDeleteBooking
+    adminDeleteBooking,
+    adminGetPaymentHistory,
+    adminGetBookingHistory
 } from "../controllers/booking.js";
 import { restrictToLoggedinUserOnly } from "../middlewares/auth.js";
 
@@ -965,6 +967,100 @@ const rejectPaymentSchema = Joi.object({
  *         description: Booking statistics
  */
 router.get("/bookings/stats", adminGetBookingStats);
+
+/**
+ * @swagger
+ * /admin/bookings/history:
+ *   get:
+ *     summary: Get full booking history with filters
+ *     tags: [Admin - Bookings]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: status
+ *         schema:
+ *           type: string
+ *           enum: [active, cancelled, completed]
+ *       - in: query
+ *         name: paymentStatus
+ *         schema:
+ *           type: string
+ *           enum: [pending, uploaded, verified, rejected]
+ *       - in: query
+ *         name: fromDate
+ *         schema:
+ *           type: string
+ *           format: date
+ *       - in: query
+ *         name: toDate
+ *         schema:
+ *           type: string
+ *           format: date
+ *       - in: query
+ *         name: search
+ *         schema:
+ *           type: string
+ *       - in: query
+ *         name: page
+ *         schema:
+ *           type: integer
+ *       - in: query
+ *         name: limit
+ *         schema:
+ *           type: integer
+ *     responses:
+ *       200:
+ *         description: Booking history with summary stats
+ */
+router.get("/bookings/history", adminGetBookingHistory);
+
+/**
+ * @swagger
+ * /admin/bookings/payment-history:
+ *   get:
+ *     summary: Get payment verification history
+ *     tags: [Admin - Bookings]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: paymentStatus
+ *         schema:
+ *           type: string
+ *           enum: [uploaded, verified, rejected]
+ *       - in: query
+ *         name: verifiedBy
+ *         schema:
+ *           type: string
+ *           format: uuid
+ *       - in: query
+ *         name: fromDate
+ *         schema:
+ *           type: string
+ *           format: date
+ *       - in: query
+ *         name: toDate
+ *         schema:
+ *           type: string
+ *           format: date
+ *       - in: query
+ *         name: search
+ *         schema:
+ *           type: string
+ *       - in: query
+ *         name: page
+ *         schema:
+ *           type: integer
+ *       - in: query
+ *         name: limit
+ *         schema:
+ *           type: integer
+ *     responses:
+ *       200:
+ *         description: Payment history with summary stats
+ */
+router.get("/bookings/payment-history", adminGetPaymentHistory);
 
 /**
  * @swagger
