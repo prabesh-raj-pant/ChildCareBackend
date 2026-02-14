@@ -6,7 +6,8 @@ import {
   getAdminProfile,
   getMyProfile,
   updateMyProfile,
-  getCaregiverProfileForParent
+  getCaregiverProfileForParent,
+  changePassword
 } from "../controllers/profile.js";
 import { restrictToLoggedinUserOnly } from "../middlewares/auth.js";
 
@@ -29,6 +30,17 @@ const updateProfileSchema = Joi.object({
   age: Joi.number().integer().min(18).optional(),
   address: Joi.string().allow("", null).optional(),
   phoneNumber: Joi.string().min(6).max(30).optional()
+});
+
+// Change password schema
+const changePasswordSchema = Joi.object({
+  currentPassword: Joi.string().required().messages({
+    "any.required": "Current password is required"
+  }),
+  newPassword: Joi.string().min(8).max(256).required().messages({
+    "string.min": "New password must be at least 8 characters long",
+    "any.required": "New password is required"
+  })
 });
 
 /**
@@ -181,5 +193,45 @@ router.get("/me", restrictToLoggedinUserOnly, getMyProfile);
  *         description: Phone number already registered
  */
 router.put("/me", restrictToLoggedinUserOnly, validate(updateProfileSchema), updateMyProfile);
+
+/**
+ * @swagger
+ * /profile/me/password:
+ *   put:
+ *     summary: Change password
+ *     description: Changes the password for the authenticated user (Parent or Caregiver only)
+ *     tags: [Profile]
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required:
+ *               - currentPassword
+ *               - newPassword
+ *             properties:
+ *               currentPassword:
+ *                 type: string
+ *                 description: The user's current password
+ *               newPassword:
+ *                 type: string
+ *                 minLength: 8
+ *                 description: The new password (minimum 8 characters)
+ *     responses:
+ *       200:
+ *         description: Password changed successfully
+ *       400:
+ *         description: Validation error or new password same as current
+ *       401:
+ *         description: Current password is incorrect
+ *       403:
+ *         description: Access denied - Parent or Caregiver role required
+ *       404:
+ *         description: User not found
+ */
+router.put("/me/password", restrictToLoggedinUserOnly, validate(changePasswordSchema), changePassword);
 
 export default router;

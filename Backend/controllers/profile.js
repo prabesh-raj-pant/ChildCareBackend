@@ -1,4 +1,5 @@
 import logger from "../middlewares/logger.js";
+import bcrypt from "bcrypt";
 
 // Import all models
 import User from "../models/user.js";
@@ -512,6 +513,79 @@ export async function getCaregiverProfileForParent(req, res) {
       error: err?.message,
       stack: err?.stack,
       route: "/profile/caregiver/:caregiverId/parent-view",
+      userId: req.user?.id
+    });
+    const resp = { error: "Server error" };
+    if (process.env.NODE_ENV !== "production") resp.details = err?.message;
+    return res.status(500).json(resp);
+  }
+}
+
+const SALT_ROUNDS = parseInt(process.env.BCRYPT_SALT_ROUNDS || "12", 10);
+
+/**
+ * Change password for the logged-in user (Parent or Caregiver)
+ * @route PUT /profile/me/password
+ * @access Private (Parent or Caregiver)
+ */
+export async function changePassword(req, res) {
+  try {
+    const userId = req.user.id;
+    const userRole = req.user.role;
+
+    // Only Parents and Caregivers can use this endpoint
+    if (userRole !== "Parent" && userRole !== "Caregiver") {
+      return res.status(403).json({ error: "Access denied. Parent or Caregiver role required." });
+    }
+
+    const { currentPassword, newPassword } = req.body;
+
+    // Validate inputs
+    if (!currentPassword || !newPassword) {
+      return res.status(400).json({ error: "Current password and new password are required." });
+    }
+
+    if (newPassword.length < 8) {
+      return res.status(400).json({ error: "New password must be at least 8 characters long." });
+    }
+
+    if (currentPassword === newPassword) {
+      return res.status(400).json({ error: "New password must be different from current password." });
+    }
+
+    // Get the user with password
+    const user = await User.findByPk(userId);
+    if (!user) {
+      return res.status(404).json({ error: "User not found" });
+    }
+
+    // Verify current password
+    const isMatch = await bcrypt.compare(currentPassword, user.password);
+    if (!isMatch) {
+      return res.status(401).json({ error: "Current password is incorrect." });
+    }
+
+    // Hash new password
+    const hashedPassword = await bcrypt.hash(newPassword, SALT_ROUNDS);
+
+    // Update password
+    await user.update({ password: hashedPassword });
+
+    logger.info({
+      msg: "Password changed successfully",
+      userId,
+      role: userRole
+    });
+
+    return res.json({
+      message: "Password changed successfully"
+    });
+  } catch (err) {
+    logger.error({
+      msg: "Change password error",
+      error: err?.message,
+      stack: err?.stack,
+      route: "/profile/me/password",
       userId: req.user?.id
     });
     const resp = { error: "Server error" };

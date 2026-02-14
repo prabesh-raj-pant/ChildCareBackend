@@ -36,6 +36,7 @@ Base URL: `http://localhost:8000`
     - [GET `/profile/caregiver/:caregiverId/parent-view`](#get-profilecaregivercaregiveridparent-view)
     - [GET `/profile/me`](#get-profileme)
     - [PUT `/profile/me`](#put-profileme)
+    - [PUT `/profile/me/password`](#put-profilemepassword)
   - [Children](#children)
     - [GET `/children`](#get-children)
     - [GET `/children/:id`](#get-childrenid)
@@ -1615,6 +1616,54 @@ Authorization: Bearer <access_token>
 | 401 | Unauthorized - Invalid or missing token |
 | 404 | User not found |
 | 409 | Phone number already registered |
+| 500 | Server error |
+
+---
+
+### PUT `/profile/me/password`
+
+Change the password for the authenticated user.
+
+**Headers:**
+
+```
+Authorization: Bearer <access_token>
+```
+
+**Access:** Parent and Caregiver only (Admin uses a different endpoint)
+
+**Request Body:**
+
+```json
+{
+  "currentPassword": "oldPassword123",
+  "newPassword": "newSecurePassword456"
+}
+```
+
+**Validation Rules:**
+
+| Field | Type | Required | Rules |
+|-------|------|----------|-------|
+| currentPassword | string | Yes | Must match current password |
+| newPassword | string | Yes | Minimum 8 characters, must differ from current |
+
+**Success Response (200):**
+
+```json
+{
+  "message": "Password changed successfully"
+}
+```
+
+**Error Responses:**
+
+| Status | Description |
+|--------|-------------|
+| 400 | Validation error (missing fields, password too short, same as current) |
+| 401 | Current password is incorrect |
+| 403 | Access denied - Parent or Caregiver role required |
+| 404 | User not found |
 | 500 | Server error |
 
 ---
