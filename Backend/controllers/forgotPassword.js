@@ -12,13 +12,13 @@ const MAX_OTP_PER_HOUR = 5;
 
 // Nodemailer SMTP configuration
 const transporter = nodemailer.createTransport({
-    service: "gmail",
-    host: "smtp.gmail.com",
-    port: 587,
-    secure: false,
+    service: process.env.SMTP_SERVICE || "gmail",
+    host: process.env.SMTP_HOST || "smtp.gmail.com",
+    port: parseInt(process.env.SMTP_PORT || "587", 10),
+    secure: process.env.SMTP_SECURE === "true",
     auth: {
-        user: "prabeshpant035@gmail.com",
-        pass: "dede nhqa qkpy aopc"
+        user: process.env.SMTP_USER,
+        pass: process.env.SMTP_PASS
     }
 });
 

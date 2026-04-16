@@ -29,9 +29,13 @@ export async function handleAdminSignup(req, res) {
     adminSecretKey
   } = req.body ?? {};
 
-  // Optional: Require a secret key for admin creation
+  // Require a secret key for admin creation
   const expectedSecretKey = process.env.ADMIN_SECRET_KEY;
-  if (expectedSecretKey && adminSecretKey !== expectedSecretKey) {
+  if (!expectedSecretKey) {
+    logger.error({ msg: "ADMIN_SECRET_KEY is not configured. Admin signup is disabled." });
+    return res.status(503).json({ error: "Admin registration is not configured. Contact system administrator." });
+  }
+  if (adminSecretKey !== expectedSecretKey) {
     return res.status(403).json({ error: "Invalid admin secret key" });
   }
 

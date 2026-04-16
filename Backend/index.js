@@ -65,7 +65,7 @@ const app = express();
 // security middlewares
 app.use(helmet());
 app.use(cors({
-  origin: process.env.CORS_ORIGIN || "*", // lock this down in production
+  origin: process.env.CORS_ORIGIN ? process.env.CORS_ORIGIN.split(",") : [],
   methods: ["GET", "POST", "PUT", "DELETE"],
   allowedHeaders: ["Content-Type", "Authorization"]
 }));
