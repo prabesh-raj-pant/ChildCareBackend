@@ -335,23 +335,25 @@ export async function updateMyProfile(req, res) {
       return res.status(404).json({ error: "User not found" });
     }
 
+    // Build update object with only the fields that were provided
+    const updates = {};
+    if (firstName !== undefined) updates.firstName = firstName;
+    if (middleName !== undefined) updates.middleName = middleName;
+    if (lastName !== undefined) updates.lastName = lastName;
+    if (age !== undefined) updates.age = age;
+    if (address !== undefined) updates.address = address;
+    if (phoneNumber !== undefined) updates.phoneNumber = phoneNumber;
+
     // Check if phone number is being changed and if it's already taken
-    if (phoneNumber && phoneNumber !== user.phoneNumber) {
-      const existingPhone = await User.findOne({ where: { phoneNumber } });
+    if (updates.phoneNumber && updates.phoneNumber !== user.phoneNumber) {
+      const existingPhone = await User.findOne({ where: { phoneNumber: updates.phoneNumber } });
       if (existingPhone) {
         return res.status(409).json({ error: "Phone number already registered" });
       }
     }
 
     // Update allowed fields
-    await user.update({
-      firstName: firstName || user.firstName,
-      middleName: middleName !== undefined ? middleName : user.middleName,
-      lastName: lastName || user.lastName,
-      age: age || user.age,
-      address: address !== undefined ? address : user.address,
-      phoneNumber: phoneNumber || user.phoneNumber
-    });
+    await user.update(updates);
 
     return res.json({
       message: "Profile updated successfully",
@@ -540,15 +542,7 @@ export async function changePassword(req, res) {
 
     const { currentPassword, newPassword } = req.body;
 
-    // Validate inputs
-    if (!currentPassword || !newPassword) {
-      return res.status(400).json({ error: "Current password and new password are required." });
-    }
-
-    if (newPassword.length < 8) {
-      return res.status(400).json({ error: "New password must be at least 8 characters long." });
-    }
-
+    // Check new password differs from current (Joi already validates presence and length)
     if (currentPassword === newPassword) {
       return res.status(400).json({ error: "New password must be different from current password." });
     }

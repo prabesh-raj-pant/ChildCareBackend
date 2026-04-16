@@ -1,5 +1,6 @@
 import express from "express";
 import Joi from "joi";
+import rateLimit from "express-rate-limit";
 import {
   getParentProfile,
   getCaregiverProfile,
@@ -13,6 +14,13 @@ import { restrictToLoggedinUserOnly } from "../middlewares/auth.js";
 
 const router = express.Router();
 
+// Rate limiter for password change
+const passwordChangeLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 5,
+  message: { error: "Too many password change attempts, please try again later." }
+});
+
 // Validation helper
 function validate(schema) {
   return (req, res, next) => {
@@ -24,21 +32,30 @@ function validate(schema) {
 
 // Update profile schema
 const updateProfileSchema = Joi.object({
-  firstName: Joi.string().min(1).max(100).optional(),
-  middleName: Joi.string().allow("", null).optional(),
-  lastName: Joi.string().min(1).max(100).optional(),
-  age: Joi.number().integer().min(18).optional(),
-  address: Joi.string().allow("", null).optional(),
-  phoneNumber: Joi.string().min(6).max(30).optional()
+  firstName: Joi.string().trim().min(1).max(100).optional(),
+  middleName: Joi.string().trim().allow("", null).optional(),
+  lastName: Joi.string().trim().min(1).max(100).optional(),
+  age: Joi.number().integer().min(18).max(120).optional(),
+  address: Joi.string().trim().allow("", null).max(500).optional(),
+  phoneNumber: Joi.string().trim().min(6).max(30)
+    .pattern(/^[0-9+\-\s()]+$/)
+    .optional()
+    .messages({
+      "string.pattern.base": "Phone number can only contain digits, +, -, spaces, and parentheses"
+    })
+}).min(1).messages({
+  "object.min": "At least one field is required to update"
 });
 
 // Change password schema
 const changePasswordSchema = Joi.object({
-  currentPassword: Joi.string().required().messages({
-    "any.required": "Current password is required"
+  currentPassword: Joi.string().max(256).required().messages({
+    "any.required": "Current password is required",
+    "string.max": "Current password exceeds maximum length"
   }),
   newPassword: Joi.string().min(8).max(256).required().messages({
     "string.min": "New password must be at least 8 characters long",
+    "string.max": "New password must not exceed 256 characters",
     "any.required": "New password is required"
   })
 });
@@ -112,7 +129,17 @@ router.get("/caregiver", restrictToLoggedinUserOnly, getCaregiverProfile);
  *       404:
  *         description: Caregiver profile not found
  */
-router.get("/caregiver/:caregiverId/parent-view", restrictToLoggedinUserOnly, getCaregiverProfileForParent);
+// Validate caregiverId as UUID
+function validateCaregiverId(req, res, next) {
+  const { caregiverId } = req.params;
+  const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  if (!caregiverId || !uuidRegex.test(caregiverId)) {
+    return res.status(400).json({ error: "Invalid caregiver ID format. Must be a valid UUID." });
+  }
+  next();
+}
+
+router.get("/caregiver/:caregiverId/parent-view", restrictToLoggedinUserOnly, validateCaregiverId, getCaregiverProfileForParent);
 
 /**
  * @swagger
@@ -232,6 +259,6 @@ router.put("/me", restrictToLoggedinUserOnly, validate(updateProfileSchema), upd
  *       404:
  *         description: User not found
  */
-router.put("/me/password", restrictToLoggedinUserOnly, validate(changePasswordSchema), changePassword);
+router.put("/me/password", restrictToLoggedinUserOnly, passwordChangeLimiter, validate(changePasswordSchema), changePassword);
 
 export default router;

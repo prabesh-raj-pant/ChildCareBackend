@@ -230,6 +230,14 @@ export async function resetPassword(req, res) {
             });
         }
 
+        // Ensure the new password is different from the current one
+        const isSamePassword = await bcrypt.compare(newPassword, user.password);
+        if (isSamePassword) {
+            return res.status(400).json({
+                error: "New password must be different from your current password."
+            });
+        }
+
         // Hash new password
         const hashedPassword = await bcrypt.hash(newPassword, SALT_ROUNDS);
 
