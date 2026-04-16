@@ -37,7 +37,11 @@ const resetPasswordSchema = Joi.object({
     email: Joi.string().email().required(),
     otp: Joi.string().length(6).pattern(/^\d+$/).required()
         .messages({ "string.pattern.base": "OTP must be a 6-digit number" }),
-    newPassword: Joi.string().min(8).required()
+    newPassword: Joi.string().min(8).max(256).required()
+        .messages({
+            "string.min": "New password must be at least 8 characters long",
+            "string.max": "New password must not exceed 256 characters"
+        })
 });
 
 // Routes (all public — no auth required)
